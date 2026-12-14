@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>インクスプラッシュアート | K-System Lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #ffffff;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    }
+
+    #zoom-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* 描画キャンバス */
+    #art-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      background-color: #ffffff;
+    }
+
+    /* スタート画面オーバーレイ */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+      text-align: center;
+      transition: opacity 0.4s ease;
+    }
+
+    #start-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-main {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      color: #1e293b;
+      margin: 0 0 12px 0;
+      letter-spacing: 0.05em;
+    }
+
+    .title-sub {
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      color: #334155;
+      margin: 0 0 28px 0;
+      font-weight: 600;
+    }
+
+    .instructions {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 36px 0;
+      max-width: 560px;
+      color: #334155;
+      font-size: clamp(0.9rem, 2vw, 1.05rem);
+      line-height: 1.8;
+    }
+
+    .btn-start {
+      background: #333333;
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 16px 56px;
+      font-size: 1.25rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .btn-start:hover {
+      background: #111111;
+      transform: scale(1.04);
+    }
+
+    .btn-start:active {
+      transform: scale(0.97);
+    }
+
+    /* パレットエリア（上部フローティングUI） */
+    #palette-wrapper {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 100;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      width: max-content;
+      max-width: 94vw;
+    }
+
+    #palette-wrapper.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -20px);
+    }
+
+    .palette-box {
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 36px;
+      padding: 10px 18px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .color-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      padding: 0;
+    }
+
+    .color-btn:hover {
+      transform: scale(1.15);
+    }
+
+    .color-btn.active {
+      border: 3px solid #1e293b;
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2px #ffffff inset;
+    }
+
+    /* 形状パレット */
+    .shape-box {
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 999px;
+      padding: 6px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .shape-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      background: #f1f5f9;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      padding: 0;
+    }
+
+    .shape-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .shape-btn.active {
+      border-color: #1e293b;
+      background: #ffffff;
+      transform: scale(1.1);
+    }
+
+    /* 画面隅のコントロールボタン（表示切替・元に戻す・保存・クリア） */
+    .corner-btn {
+      position: fixed;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      color: #1e293b;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 200;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .corner-btn:hover {
+      background: #f8fafc;
+      transform: scale(1.08);
+    }
+
+    /* 右上：パレット表示/非表示切替 */
+    #toggle-top-btn {
+      top: 16px;
+      right: 16px;
+    }
+
+    /* 右下：パレット表示/非表示切替（Canva版準拠） */
+    #toggle-bottom-btn {
+      bottom: 44px;
+      right: 16px;
+    }
+
+    /* 左下：操作ツール（1つ戻る・全消去・画像保存） */
+    .left-tools {
+      position: fixed;
+      bottom: 44px;
+      left: 16px;
+      display: flex;
+      gap: 10px;
+      z-index: 200;
+    }
+
+    .tool-pill {
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      color: #1e293b;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.15s ease;
+    }
+
+    .tool-pill:hover {
+      transform: scale(1.05);
+      background: #f8fafc;
+    }
+
+    /* 固定フッターバナー */
+    #footer-banner {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background-color: #111827;
+      color: #ffffff;
+      text-align: center;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      z-index: 2000;
+      letter-spacing: 0.03em;
+    }
+
+    #footer-banner a {
+      color: #ffffff;
+      text-decoration: none;
+    }
+
+    #footer-banner a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 600px) {
+      .color-btn {
+        width: 24px;
+        height: 24px;
+      }
+      .palette-box {
+        padding: 8px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- スタート画面 -->
+  <div id="start-overlay">
+    <h1 class="title-main">インクスプラッシュアート</h1>
+    <p class="title-sub">クリック、ドラッグ、リリースでインクを飛び散らせよう</p>
+    <ul class="instructions">
+      <li>1. キャンバス上でクリックしてインクを落とします</li>
+      <li>2. ドラッグして広がる範囲を決めます</li>
+      <li>3. マウスを離すとインクが360度に飛び散ります</li>
+      <li>4. 18色から好きな色を選んで、あなただけの作品を作りましょう</li>
+      <li>5. 4種類の形状から選んで、様々な表現を楽しめます</li>
+      <li>6. 右上と右下のボタンでパレットの表示/非表示を切り替えられます</li>
+    </ul>
+    <button class="btn-start" id="start-btn">始める</button>
+  </div>
+
+  <!-- メインコンテンツ -->
+  <div id="zoom-container">
+    <canvas id="art-canvas"></canvas>
+  </div>
+
+  <!-- パレットUI -->
+  <div id="palette-wrapper">
+    <div class="palette-box">
+      <div class="color-row" id="color-row-top"></div>
+      <div class="color-row" id="color-row-bottom"></div>
+    </div>
+    <div class="shape-box" id="shape-box">
+      <!-- 形状1: 水玉ドット -->
+      <button class="shape-btn active" data-shape="dots" title="水玉スプラッシュ">
+        <svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>
+      </button>
+      <!-- 形状2: しずく飛散 -->
+      <button class="shape-btn" data-shape="droplets" title="しずくスプラッシュ">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3C12 3 6 10.5 6 15C6 18.3 8.7 21 12 21C15.3 21 18 18.3 18 15C18 10.5 12 3 12 3Z" fill="currentColor"/></svg>
+      </button>
+      <!-- 形状3: 放射線・花火 -->
+      <button class="shape-btn" data-shape="burst" title="放射線スプラッシュ">
+        <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>
+          <line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/>
+        </svg>
+      </button>
+      <!-- 形状4: スプレー霧吹き -->
+      <button class="shape-btn" data-shape="spray" title="スプレー霧吹き">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="12" r="2"/><circle cx="7" cy="8" r="1.5"/><circle cx="17" cy="8" r="1.5"/>
+          <circle cx="7" cy="16" r="1.5"/><circle cx="17" cy="16" r="1.5"/><circle cx="12" cy="5" r="1.3"/>
+          <circle cx="12" cy="19" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- パレット表示/非表示ボタン（右上・右下） -->
+  <button class="corner-btn" id="toggle-top-btn" title="パレット表示切替">👁️</button>
+  <button class="corner-btn" id="toggle-bottom-btn" title="パレット表示切替">👁️</button>
+
+  <!-- 左下ツール（戻る・クリア・保存） -->
+  <div class="left-tools">
+    <button class="tool-pill" id="undo-btn" title="1つ戻る">↩ 戻す</button>
+    <button class="tool-pill" id="clear-btn" title="すべて消す">🗑️ クリア</button>
+    <button class="tool-pill" id="save-btn" title="PNG画像として保存">💾 保存</button>
+  </div>
+
+  <!-- 固定バナー -->
+  <div id="footer-banner">
+    <a href="https://sites.google.com/view/k-system-lab/ホーム" target="_blank" rel="noopener noreferrer">
+      K-System Lab | Educational Tools &amp; System Solutions
+    </a>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 18色カラーパレット定義
+    // ==========================================
+    const COLORS_TOP = [
+      '#ff0000', // 赤
+      '#ff4500', // 朱色
+      '#ffa500', // オレンジ
+      '#ffd700', // 山吹
+      '#ffff00', // 黄色
+      '#9acd32', // 黄緑
+      '#00e600', // 緑
+      '#008000', // 深緑
+      '#00f0ff', // シアン（水色）
+      '#1e90ff', // スカイブルー
+      '#0000ff', // 青
+      '#4b0082', // 紺・インディゴ
+      '#8a2be2', // 紫
+      '#ff00ff', // マゼンタ
+      '#ff1493', // ピンク
+      '#c71585'  // ローズ
+    ];
+    const COLORS_BOTTOM = [
+      '#800000', // えんじ（ダークレッド）
+      '#000000'  // 黒
+    ];
+
+    let currentColor = '#00f0ff';
+    let currentShape = 'dots';
+    let isPaletteVisible = true;
+
+    // キャンバスと履歴管理
+    const canvas = document.getElementById('art-canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let historyStack = [];
+    const MAX_HISTORY = 25;
+
+    // ドラッグ操作管理
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let currentX = 0;
+    let currentY = 0;
+    let snapshotBeforeDrag = null;
+
+    // Web Audio API（効果音）
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSplashSound(intensity = 1) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      // 水しぶきのようなホワイトノイズ＋ピッチダウン音
+      const bufferSize = audioCtx.sampleRate * 0.14;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+      }
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(900 + intensity * 400, now);
+      filter.Q.value = 1.2;
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+
+    function playClickSound() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.05);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    // ==========================================
+    // 2. パレット生成・UIイベント
+    // ==========================================
+    function buildColorPalette() {
+      const topRow = document.getElementById('color-row-top');
+      const bottomRow = document.getElementById('color-row-bottom');
+
+      const createBtn = (hex) => {
+        const btn = document.createElement('button');
+        btn.className = 'color-btn' + (hex === currentColor ? ' active' : '');
+        btn.style.backgroundColor = hex;
+        btn.dataset.color = hex;
+        btn.addEventListener('click', () => {
+          initAudio();
+          playClickSound();
+          document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentColor = hex;
+        });
+        return btn;
+      };
+
+      COLORS_TOP.forEach(c => topRow.appendChild(createBtn(c)));
+      COLORS_BOTTOM.forEach(c => bottomRow.appendChild(createBtn(c)));
+    }
+
+    document.querySelectorAll('.shape-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        playClickSound();
+        document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentShape = btn.dataset.shape;
+      });
+    });
+
+    function togglePalette() {
+      initAudio();
+      playClickSound();
+      isPaletteVisible = !isPaletteVisible;
+      const wrapper = document.getElementById('palette-wrapper');
+      wrapper.classList.toggle('hidden', !isPaletteVisible);
+    }
+
+    document.getElementById('toggle-top-btn').addEventListener('click', togglePalette);
+    document.getElementById('toggle-bottom-btn').addEventListener('click', togglePalette);
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      initAudio();
+      playClickSound();
+      document.getElementById('start-overlay').classList.add('hidden');
+    });
+
+    // ==========================================
+    // 3. キャンバス初期化・リサイズ・履歴管理
+    // ==========================================
+    function resizeCanvas() {
+      const tempImage = canvas.width > 0 ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (tempImage) {
+        ctx.putImageData(tempImage, 0, 0);
+      }
+    }
+
+    function saveHistory() {
+      if (historyStack.length >= MAX_HISTORY) {
+        historyStack.shift();
+      }
+      historyStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+    }
+
+    document.getElementById('undo-btn').addEventListener('click', () => {
+      initAudio();
+      playClickSound();
+      if (historyStack.length > 0) {
+        const prev = historyStack.pop();
+        ctx.putImageData(prev, 0, 0);
+      }
+    });
+
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      initAudio();
+      playClickSound();
+      saveHistory();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    });
+
+    document.getElementById('save-btn').addEventListener('click', () => {
+      initAudio();
+      playClickSound();
+      const link = document.createElement('a');
+      const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      link.download = `ink_splash_${timestamp}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    // ==========================================
+    // 4. インク飛散コアエンジン（視線入力からも直接呼び出し可能）
+    // ==========================================
+    /**
+     * 指定座標にインクを飛び散らせる関数
+     * @param {number} cx - 中心X座標
+     * @param {number} cy - 中心Y座標
+     * @param {number} spreadRadius - 飛び散り半径（最小40〜最大350程度）
+     * @param {string} color - カラーコード
+     * @param {string} shape - 'dots' | 'droplets' | 'burst' | 'spray'
+     */
+    function splashInk(cx, cy, spreadRadius = 110, color = currentColor, shape = currentShape) {
+      saveHistory();
+      const radius = Math.max(45, Math.min(spreadRadius, 380));
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+
+      if (shape === 'dots') {
+        // 1. 水玉ドットスプラッシュ（大小ランダムの丸が360度に飛散）
+        const count = Math.floor(radius * 0.75) + 25;
+        // 中心の大きなインク溜まり
+        ctx.globalAlpha = 0.92;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(22, radius * 0.14), 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.pow(Math.random(), 0.75) * radius;
+          const x = cx + Math.cos(angle) * dist;
+          const y = cy + Math.sin(angle) * dist;
+          const dotR = (1 - dist / (radius * 1.15)) * (Math.random() * 14 + 3) + 1.5;
+
+          ctx.globalAlpha = 0.65 + Math.random() * 0.35;
+          ctx.beginPath();
+          ctx.arc(x, y, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (shape === 'droplets') {
+        // 2. しずく放射状スプラッシュ（外に向かって伸びる楕円と飛沫）
+        const count = Math.floor(radius * 0.65) + 25;
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(18, radius * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.pow(Math.random(), 0.7) * radius;
+          const x = cx + Math.cos(angle) * dist;
+          const y = cy + Math.sin(angle) * dist;
+          const size = (1 - dist / (radius * 1.2)) * (Math.random() * 10 + 3) + 1.5;
+
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(angle);
+          ctx.globalAlpha = 0.7 + Math.random() * 0.3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, size * 1.8, size * 0.75, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (shape === 'burst') {
+        // 3. 放射線・花火スプラッシュ（中心から細い筋と先端の粒が飛び散る）
+        const rayCount = Math.floor(radius * 0.45) + 24;
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < rayCount; i++) {
+          const angle = (Math.PI * 2 * i) / rayCount + (Math.random() - 0.5) * 0.15;
+          const len = (0.35 + Math.random() * 0.75) * radius;
+          const endX = cx + Math.cos(angle) * len;
+          const endY = cy + Math.sin(angle) * len;
+
+          ctx.globalAlpha = 0.45 + Math.random() * 0.4;
+          ctx.lineWidth = Math.random() * 1.8 + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+
+          // 先端の飛沫ドット
+          if (Math.random() > 0.25) {
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath();
+            ctx.arc(endX, endY, Math.random() * 3.5 + 1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (shape === 'spray') {
+        // 4. スプレー霧吹き（微細な粒子が濃淡をつけて集中散布）
+        const particleCount = Math.floor(radius * 3.5) + 120;
+        for (let i = 0; i < particleCount; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          // ガウス分布風に中心ほど濃くする
+          const rRatio = (Math.random() + Math.random() + Math.random()) / 3;
+          const dist = rRatio * radius * 1.15;
+          const x = cx + Math.cos(angle) * dist;
+          const y = cy + Math.sin(angle) * dist;
+          const dotR = Math.random() * 2.6 + 0.6;
+
+          ctx.globalAlpha = (1 - rRatio * 0.7) * (0.35 + Math.random() * 0.55);
+          ctx.beginPath();
+          ctx.arc(x, y, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+      playSplashSound(radius / 250);
+    }
+
+    // ==========================================
+    // 5. マウス＆タッチ操作（クリック→ドラッグ→リリース）
+    // ==========================================
+    function getPointerPos(e) {
+      if (e.touches && e.touches.length > 0) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    function handleStart(e) {
+      if (e.target !== canvas) return;
+      initAudio();
+      const pos = getPointerPos(e);
+      isDragging = true;
+      startX = pos.x;
+      startY = pos.y;
+      currentX = pos.x;
+      currentY = pos.y;
+
+      // ドラッグ中のガイド円描画用に現在のキャンバス状態を保存
+      snapshotBeforeDrag = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      drawDragPreview();
+    }
+
+    function handleMove(e) {
+      if (!isDragging) return;
+      const pos = getPointerPos(e);
+      currentX = pos.x;
+      currentY = pos.y;
+      drawDragPreview();
+    }
+
+    function handleEnd() {
+      if (!isDragging) return;
+      isDragging = false;
+
+      // ガイド表示を消して元のキャンバスに戻す
+      if (snapshotBeforeDrag) {
+        ctx.putImageData(snapshotBeforeDrag, 0, 0);
+        snapshotBeforeDrag = null;
+      }
+
+      const dx = currentX - startX;
+      const dy = currentY - startY;
+      const dragDist = Math.hypot(dx, dy);
+      // クリックのみ（ドラッグ距離が短い）の場合は標準サイズ(95px)で飛散
+      const spreadRadius = dragDist < 12 ? 95 : dragDist;
+
+      splashInk(startX, startY, spreadRadius, currentColor, currentShape);
+    }
+
+    function drawDragPreview() {
+      if (!snapshotBeforeDrag) return;
+      ctx.putImageData(snapshotBeforeDrag, 0, 0);
+
+      const dx = currentX - startX;
+      const dy = currentY - startY;
+      const radius = Math.max(30, Math.hypot(dx, dy));
+
+      ctx.save();
+      // 中心のインク滴
+      ctx.fillStyle = currentColor;
+      ctx.beginPath();
+      ctx.arc(startX, startY, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 広がる範囲の点線ガイド
+      ctx.strokeStyle = currentColor;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.arc(startX, startY, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    canvas.addEventListener('mousedown', handleStart);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleEnd);
+
+    canvas.addEventListener('touchstart', handleStart, { passive: false });
+    window.addEventListener('touchmove', handleMove, { passive: false });
+    window.addEventListener('touchend', handleEnd);
+
+    // 初期起動処理
+    window.addEventListener('resize', resizeCanvas);
+    buildColorPalette();
+    resizeCanvas();
+  </script>
+</body>
+</html>
