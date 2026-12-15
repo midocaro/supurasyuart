@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>インクスプラッシュアート v2.0 | K-System Lab</title>
+  <title>インクスプラッシュアート v2.1 | K-System Lab</title>
   <style>
     * {
       box-sizing: border-box;
@@ -37,59 +37,248 @@
       background-color: #ffffff;
     }
 
-    /* 視線カーソル＆注視プログレスリング（キャンバス前面・UI背面〜中層） */
-    #gaze-cursor {
+    /* ==========================================
+       視線入力システム：3点視覚フィードバックUI
+       ========================================== */
+    /* 1. 教師用コンパクト矢印スライダー（◀ ● ▶） */
+    #gaze-teacher-slider {
       position: fixed;
-      width: 76px;
-      height: 76px;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      z-index: 950;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #ffffff;
+      padding: 6px 16px;
+      border-radius: 999px;
       display: none;
       align-items: center;
-      justify-content: center;
+      gap: 10px;
+      z-index: 920;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
     }
 
-    #gaze-cursor svg {
-      width: 100%;
-      height: 100%;
-      transform: rotate(-90deg);
-      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+    #gaze-teacher-slider.visible {
+      display: flex;
     }
 
-    #gaze-cursor-center {
+    .slider-arrow {
+      font-size: 0.9rem;
+      font-weight: bold;
+      color: #94a3b8;
+      transition: color 0.12s ease, transform 0.12s ease;
+    }
+
+    .slider-arrow.active {
+      color: #facc15;
+      transform: scale(1.25);
+    }
+
+    .slider-track {
+      position: relative;
+      width: 150px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+    }
+
+    .slider-center-mark {
       position: absolute;
+      left: 50%;
+      top: -2px;
+      width: 2px;
+      height: 14px;
+      background: rgba(255, 255, 255, 0.6);
+      transform: translateX(-50%);
+    }
+
+    .slider-thresh-mark {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      height: 10px;
+      background: rgba(250, 204, 21, 0.55);
+      transform: translateX(-50%);
+    }
+
+    #slider-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: #00f0ff;
+      background: #38bdf8;
       border: 2px solid #ffffff;
-      box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+      transform: translate(-50%, -50%);
+      transition: left 0.06s linear, background 0.12s ease;
     }
 
-    /* 3秒インターバルの小さなカウント表示（視線カーソル横＆画面右上ステータス） */
-    #gaze-countdown-tag {
-      position: absolute;
-      top: 78px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.85);
-      color: #ffffff;
+    #slider-dot.triggered {
+      background: #facc15;
+    }
+
+    #slider-status-label {
       font-size: 0.78rem;
       font-weight: bold;
-      padding: 3px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
+      min-width: 115px;
+      text-align: center;
+      color: #f8fafc;
+    }
+
+    /* 2. 中央フォーカスアニメーション（0.5秒自動正面キャリブレーション用） */
+    #gaze-focus-target {
+      position: fixed;
+      inset: 0;
       display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 960;
+      pointer-events: none;
+    }
+
+    #gaze-focus-target.visible {
+      display: flex;
+    }
+
+    .focus-card {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 24px 32px;
+      border-radius: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .focus-ring-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: conic-gradient(#38bdf8 0deg, rgba(255, 255, 255, 0.18) 0deg);
+    }
+
+    .focus-ring-inner {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.6rem;
+      animation: focusPulse 1.4s infinite ease-in-out;
+    }
+
+    @keyframes focusPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    #focus-prompt-text {
+      color: #ffffff;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    /* 3. キャンバス上の視線エリア（左・中央・右のシーソー＆注視ゲージ） */
+    #gaze-zones-overlay {
+      position: fixed;
+      inset: 54px 14px 96px 14px;
+      display: none;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      z-index: 80;
+      pointer-events: none;
+    }
+
+    #gaze-zones-overlay.visible {
+      display: grid;
+    }
+
+    .gaze-zone-box {
+      border-radius: 24px;
+      border: 2px dashed rgba(100, 116, 139, 0.32);
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 16px;
+      transition: transform 0.14s ease, opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .gaze-zone-box.active-lean {
+      border-color: #0284c7;
+      border-style: solid;
+      background: rgba(56, 189, 248, 0.08);
+      transform: scale(1.03);
+    }
+
+    .gaze-zone-box.dimmed-lean {
+      opacity: 0.55;
+      transform: scale(0.96);
+    }
+
+    .zone-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: rgba(51, 65, 85, 0.78);
+      background: rgba(255, 255, 255, 0.85);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .zone-dwell-bar-bg {
+      width: 80%;
+      max-width: 180px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.15);
+      overflow: hidden;
+    }
+
+    .zone-dwell-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: #0284c7;
+      transition: width 0.05s linear;
+    }
+
+    /* 3秒インターバルカウントダウンバッジ */
+    #cooldown-banner {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      color: #facc15;
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 6px 18px;
+      border-radius: 999px;
+      z-index: 910;
+      display: none;
+      pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
     }
 
     /* 画面いっぱいのハニカム（六角形）カラーパレットオーバーレイ */
     #honeycomb-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.8);
       backdrop-filter: blur(4px);
-      z-index: 850;
+      z-index: 880;
       display: none;
       flex-direction: column;
       align-items: center;
@@ -102,20 +291,20 @@
 
     #honeycomb-guide-banner {
       position: fixed;
-      top: 14px;
+      top: 54px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(255, 255, 255, 0.96);
       color: #0f172a;
-      padding: 8px 20px;
+      padding: 8px 18px;
       border-radius: 999px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 800;
       box-shadow: 0 4px 16px rgba(0,0,0,0.25);
-      z-index: 860;
+      z-index: 890;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       white-space: nowrap;
     }
 
@@ -174,10 +363,10 @@
       list-style: none;
       padding: 0;
       margin: 0 0 26px 0;
-      max-width: 620px;
+      max-width: 640px;
       color: #334155;
       font-size: clamp(0.86rem, 1.8vw, 0.98rem);
-      line-height: 1.7;
+      line-height: 1.75;
     }
 
     .start-buttons {
@@ -197,7 +386,7 @@
       font-weight: bold;
       cursor: pointer;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-      transition: transform 0.15s ease, background 0.2s ease;
+      transition: transform 0.15s ease;
     }
 
     .btn-start.gaze-launch {
@@ -206,7 +395,6 @@
 
     .btn-start:hover {
       transform: scale(1.04);
-      filter: brightness(1.08);
     }
 
     /* 上部タイトルバッジ */
@@ -223,7 +411,6 @@
       color: #334155;
       z-index: 150;
       pointer-events: none;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
     }
 
     /* 上部パレットエリア（タッチモード＆設定用） */
@@ -274,7 +461,6 @@
       border-radius: 50%;
       border: 2px solid transparent;
       cursor: pointer;
-      transition: transform 0.15s ease;
       padding: 0;
     }
 
@@ -353,39 +539,38 @@
       border-color: #1e293b;
     }
 
-    /* 視線コントロールパネル（下部中央・開始/一時停止/停止＋視線設定） */
+    /* 視線アート専用コントロールバー（下部中央） */
     #gaze-control-dock {
       position: fixed;
-      bottom: 38px;
+      bottom: 36px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(255, 255, 255, 0.96);
       border: 1.5px solid #cbd5e1;
       border-radius: 24px;
-      padding: 7px 14px;
+      padding: 6px 12px;
       box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
       z-index: 300;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 6px;
       max-width: 96vw;
     }
 
     .gaze-action-btn {
-      height: 34px;
-      padding: 0 13px;
+      height: 32px;
+      padding: 0 12px;
       border-radius: 999px;
       border: none;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 800;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 4px;
       color: #ffffff;
-      transition: transform 0.12s ease, opacity 0.15s ease;
       white-space: nowrap;
     }
 
@@ -399,7 +584,7 @@
     .btn-gaze-stop  { background: #dc2626; }
     .btn-gaze-pick  { background: #7c3aed; }
 
-    /* カメラプレビュー＆キャリブレーションインジケーター（右下） */
+    /* カメラプレビュー＆正面リセット（右下） */
     #camera-status-box {
       position: fixed;
       bottom: 92px;
@@ -408,7 +593,7 @@
       color: #ffffff;
       border-radius: 14px;
       padding: 6px 10px;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       z-index: 250;
       display: none;
       flex-direction: column;
@@ -422,8 +607,8 @@
     }
 
     #webcam-video {
-      width: 96px;
-      height: 72px;
+      width: 90px;
+      height: 68px;
       border-radius: 8px;
       object-fit: cover;
       transform: scaleX(-1);
@@ -443,14 +628,14 @@
     /* 画面隅のボタン */
     .corner-btn {
       position: fixed;
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
       background: rgba(255, 255, 255, 0.92);
       border: 1px solid rgba(0, 0, 0, 0.12);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
       color: #1e293b;
-      font-size: 1.05rem;
+      font-size: 1rem;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -459,27 +644,27 @@
     }
 
     #toggle-top-btn { top: 12px; right: 12px; }
-    #toggle-bottom-btn { bottom: 38px; right: 12px; }
+    #toggle-bottom-btn { bottom: 36px; right: 12px; }
 
     /* 左下ツール */
     .left-tools {
       position: fixed;
-      bottom: 38px;
+      bottom: 36px;
       left: 12px;
       display: flex;
-      gap: 6px;
+      gap: 5px;
       z-index: 200;
     }
 
     .tool-pill {
-      height: 36px;
-      padding: 0 11px;
+      height: 34px;
+      padding: 0 10px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.92);
       border: 1px solid rgba(0, 0, 0, 0.12);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
       color: #1e293b;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: bold;
       cursor: pointer;
       display: flex;
@@ -506,9 +691,16 @@
       text-decoration: none;
     }
 
-    @media (max-width: 900px) {
+    @media (max-height: 760px) {
+      .focus-card { padding: 14px 22px; }
+      .focus-ring-wrap { width: 84px; height: 84px; }
+      .focus-ring-inner { width: 68px; height: 68px; font-size: 2rem; }
+      #gaze-teacher-slider { padding: 4px 12px; }
+    }
+
+    @media (max-width: 960px) {
       #app-header-badge { display: none; }
-      #gaze-control-dock { bottom: 82px; }
+      #gaze-control-dock { bottom: 78px; }
     }
   </style>
 </head>
@@ -516,26 +708,68 @@
 
   <!-- スタート画面 -->
   <div id="start-overlay">
-    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.0</span></h1>
-    <p class="title-sub">タッチでも、カメラ視線でも、思いのままにインクを飛ばそう！</p>
+    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.1</span></h1>
+    <p class="title-sub">タッチ操作が基本、ワンタップで視線入力アートに切り替えられます</p>
     <ul class="instructions">
-      <li>・<strong>タッチ / マウス</strong>：クリック＆ドラッグで好きな場所にインクを飛ばせます</li>
-      <li>・<strong>視線アートモード</strong>：0.5〜1.0秒の注視でインク飛散 → 3秒インターバルで繰り返し描画</li>
-      <li>・<strong>色選び3モード</strong>：「ランダム」「ハニカム視線選択」「ハニカムタッチ選択」に対応</li>
-      <li>・<strong>サイクル切替</strong>：「1回ごとに色選び」または「色変更ボタンを押すまで同じ色」を選べます</li>
+      <li>・<strong>標準タッチモード</strong>：クリック＆ドラッグで好きな場所にインクを飛ばせます（視線ON中も併用可能）</li>
+      <li>・<strong>視線入力モード</strong>：0.5秒の自動正面調整のあと、左・中央・右の注視（0.5〜1.0秒）でインク飛散</li>
+      <li>・<strong>色選択3モード</strong>：「ハニカム(視線)」「ハニカム(タッチ)」「ランダム」＋毎回/固定の切替</li>
+      <li>・<strong>3秒インターバル</strong>：描写後に「あと 3… 2… 1…」の鑑賞時間を挟んで自動サイクルします</li>
     </ul>
     <div class="start-buttons">
-      <button class="btn-start" id="start-touch-btn">👆 タッチ・マウスで始める</button>
-      <button class="btn-start gaze-launch" id="start-gaze-btn">👁️ 視線アートで始める</button>
+      <button class="btn-start" id="start-touch-btn">👆 タッチモードで始める</button>
+      <button class="btn-start gaze-launch" id="start-gaze-btn">👁️ 視線入力にする</button>
     </div>
   </div>
 
   <!-- バージョン表示バッジ -->
-  <div id="app-header-badge">インクスプラッシュアート v2.0</div>
+  <div id="app-header-badge">インクスプラッシュアート v2.1</div>
+
+  <!-- 教師用コンパクト矢印スライダー（◀ ● ▶） -->
+  <div id="gaze-teacher-slider">
+    <span class="slider-arrow" id="slider-left-arrow">◀</span>
+    <div class="slider-track">
+      <div class="slider-center-mark"></div>
+      <div class="slider-thresh-mark" style="left: 36.8%;"></div>
+      <div class="slider-thresh-mark" style="left: 63.2%;"></div>
+      <div id="slider-dot"></div>
+    </div>
+    <span class="slider-arrow" id="slider-right-arrow">▶</span>
+    <span id="slider-status-label">顔を探しています…</span>
+  </div>
+
+  <!-- 中央フォーカスアニメーション（0.5秒自動正面キャリブレーション） -->
+  <div id="gaze-focus-target">
+    <div class="focus-card">
+      <div class="focus-ring-wrap" id="focus-ring-wrap">
+        <div class="focus-ring-inner">🎨</div>
+      </div>
+      <div id="focus-prompt-text">ここを見てね</div>
+    </div>
+  </div>
+
+  <!-- 3秒インターバルのカウント表示 -->
+  <div id="cooldown-banner">あと 3…</div>
 
   <!-- メインキャンバス -->
   <div id="zoom-container">
     <canvas id="art-canvas"></canvas>
+  </div>
+
+  <!-- 視線入力用 3ゾーンシーソー＆注視ゲージオーバーレイ -->
+  <div id="gaze-zones-overlay">
+    <div class="gaze-zone-box" id="zone-left">
+      <div class="zone-label">◀ ひだり</div>
+      <div class="zone-dwell-bar-bg"><div class="zone-dwell-bar-fill" id="dwell-bar-left"></div></div>
+    </div>
+    <div class="gaze-zone-box" id="zone-center">
+      <div class="zone-label">● まんなか</div>
+      <div class="zone-dwell-bar-bg"><div class="zone-dwell-bar-fill" id="dwell-bar-center"></div></div>
+    </div>
+    <div class="gaze-zone-box" id="zone-right">
+      <div class="zone-label">みぎ ▶</div>
+      <div class="zone-dwell-bar-bg"><div class="zone-dwell-bar-fill" id="dwell-bar-right"></div></div>
+    </div>
   </div>
 
   <!-- 画面いっぱいハニカム（六角形）色選択オーバーレイ -->
@@ -547,17 +781,6 @@
     <canvas id="honeycomb-canvas"></canvas>
   </div>
 
-  <!-- 視線カーソル＆注視リング＋3秒カウント表示 -->
-  <div id="gaze-cursor">
-    <svg viewBox="0 0 80 80">
-      <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="6"/>
-      <circle id="gaze-progress-ring" cx="40" cy="40" r="32" fill="none" stroke="#00f0ff" stroke-width="6"
-              stroke-dasharray="201.06" stroke-dashoffset="201.06" stroke-linecap="round"/>
-    </svg>
-    <div id="gaze-cursor-center"></div>
-    <div id="gaze-countdown-tag">あと 3…</div>
-  </div>
-
   <!-- 上部パレットUI（タッチ操作＆描画設定） -->
   <div id="palette-wrapper">
     <div class="palette-box">
@@ -566,7 +789,6 @@
     </div>
 
     <div class="control-bar">
-      <!-- 形状4種＋ランダム -->
       <button class="shape-btn active" data-shape="dots" title="水玉スプラッシュ">
         <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>
       </button>
@@ -590,37 +812,28 @@
 
       <div class="divider"></div>
 
-      <!-- サイズ切替（中・大・小・ランダム） -->
       <button class="mode-pill" id="size-mode-btn">📏 サイズ: 中</button>
-      <!-- 水彩（混色・にじみ） -->
       <button class="mode-pill" id="watercolor-btn">💧 水彩: OFF</button>
-      <!-- 背景色切替（白・黒・紙） -->
       <button class="mode-pill" id="bg-mode-btn">🖼️ 背景: 白</button>
     </div>
   </div>
 
   <!-- 視線アート専用コントロールバー（開始・一時停止・停止＋色選択方式・注視時間） -->
   <div id="gaze-control-dock">
-    <button class="gaze-action-btn btn-gaze-start" id="gaze-start-btn">▶ 開始</button>
+    <button class="gaze-action-btn btn-gaze-start" id="gaze-start-btn">👁️ 視線入力にする</button>
     <button class="gaze-action-btn btn-gaze-pause" id="gaze-pause-btn" disabled>⏸ 一時停止</button>
-    <button class="gaze-action-btn btn-gaze-stop" id="gaze-stop-btn" disabled>⏹ 停止</button>
+    <button class="gaze-action-btn btn-gaze-stop" id="gaze-stop-btn" disabled>👆 タッチに戻す</button>
 
     <div class="divider"></div>
 
-    <!-- 色選択モード切替: ランダム / ハニカム(視線) / ハニカム(タッチ) -->
-    <button class="mode-pill active-mode" id="color-pick-mode-btn" title="視線アート時の色の決め方">🎨 色: ハニカム(視線)</button>
-
-    <!-- 色選択頻度: 毎回選ぶ / ボタンを押すまで同じ色 -->
-    <button class="mode-pill" id="color-freq-btn" title="色選択画面を出すタイミング">🔄 毎回色選び</button>
-
-    <!-- 今すぐ色を選ぶボタン（「ボタンを押すまで同じ色」のときに便利） -->
-    <button class="gaze-action-btn btn-gaze-pick" id="open-honeycomb-now-btn" title="ハニカムパレットを開いて色を選ぶ">⬡ 色を選ぶ</button>
-
-    <!-- 注視時間切替: 0.5秒 / 0.8秒 / 1.0秒 -->
-    <button class="mode-pill" id="dwell-time-btn" title="注視にかかる時間">⏱️ 注視: 0.8秒</button>
+    <button class="mode-pill active-mode" id="color-pick-mode-btn">🎨 色: ハニカム(視線)</button>
+    <button class="mode-pill" id="color-freq-btn">🔄 毎回色選び</button>
+    <button class="gaze-action-btn btn-gaze-pick" id="open-honeycomb-now-btn">⬡ 色を選ぶ</button>
+    <button class="mode-pill" id="dwell-time-btn">⏱️ 注視: 0.8秒</button>
+    <button class="mode-pill active-mode" id="gauge-toggle-btn">📊 ゲージ: 表示</button>
   </div>
 
-  <!-- カメラ状態表示＆正面リセット（右下） -->
+  <!-- カメラプレビュー＆正面リセット（右下） -->
   <div id="camera-status-box">
     <video id="webcam-video" autoplay playsinline muted></video>
     <span id="gaze-status-text">カメラ待機中</span>
@@ -650,7 +863,7 @@
     import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
     // ==========================================
-    // 1. 基本カラー・状態変数
+    // 1. カラー・描画設定変数
     // ==========================================
     const COLORS_TOP = [
       '#ff0000', '#ff4500', '#ffa500', '#ffd700',
@@ -668,7 +881,6 @@
     let currentShape = 'dots';
     let isPaletteVisible = true;
 
-    // サイズモード（中・大・小・ランダムを明確表示）
     const SIZE_MODES = [
       { id: 'medium', label: '📏 サイズ: 中',       radius: 105 },
       { id: 'large',  label: '📏 サイズ: 大',       radius: 195 },
@@ -676,11 +888,8 @@
       { id: 'random', label: '📏 サイズ: ランダム', radius: null }
     ];
     let sizeModeIndex = 0;
-
-    // 水彩（混色・半透明）モード
     let isWatercolorMode = false;
 
-    // 背景モード（白・黒・紙）
     const BG_MODES = [
       { id: 'white', label: '🖼️ 背景: 白', color: '#ffffff' },
       { id: 'black', label: '🖼️ 背景: 黒', color: '#0f172a' },
@@ -688,131 +897,139 @@
     ];
     let bgModeIndex = 0;
 
-    // キャンバスと履歴
     const canvas = document.getElementById('art-canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     let historyStack = [];
     const MAX_HISTORY = 25;
 
-    // タッチ・マウスドラッグ管理
+    // タッチ・マウス操作
     let isDragging = false;
     let startX = 0, startY = 0, currentX = 0, currentY = 0;
     let snapshotBeforeDrag = null;
 
     // ==========================================
-    // 2. 視線アート・状態管理変数
+    // 2. 視線入力システムスキル準拠 State & 定数
     // ==========================================
-    // 視線システム状態: 'stopped' | 'running' | 'paused'
+    const GAZE_LR_THRESHOLD = 0.09;
+    const GAZE_SLIDER_FULL_SCALE = 0.30;
+    const AUTO_CALIB_DURATION_MS = 500;
+    const FACE_LOST_RECALIB_MS = 800;
+    const COOLDOWN_SECONDS = 3.0;
+
+    // 全体モード: 'stopped' | 'running' | 'paused'
     let gazeState = 'stopped';
-    // 描画サイクルサブ状態: 'idle' | 'calibrating' | 'selecting_color' | 'dwelling' | 'cooldown'
+    // キャリブレーション4状態マシン: 'idle' | 'waiting' | 'sampling' | 'done'
+    let autoCalibState = 'idle';
+    // 描画サイクル状態: 'idle' | 'selecting_color' | 'dwelling' | 'cooldown'
     let cyclePhase = 'idle';
 
-    // 色選択方式: 'honeycomb_gaze' | 'honeycomb_touch' | 'random'
+    // 色選択モード: 'honeycomb_gaze' | 'honeycomb_touch' | 'random'
     const COLOR_PICK_MODES = [
       { id: 'honeycomb_gaze',  label: '🎨 色: ハニカム(視線)' },
       { id: 'honeycomb_touch', label: '🎨 色: ハニカム(タッチ)' },
       { id: 'random',          label: '🎨 色: ランダム' }
     ];
     let colorPickModeIndex = 0;
-
-    // 色選択タイミング: 'every' (毎回選ぶ) | 'keep' (選択ボタンを押すまで同じ色)
     let isEveryTurnColorPick = true;
 
-    // 注視時間設定: 0.5秒 / 0.8秒 / 1.0秒
+    // 注視時間: 0.5秒 / 0.8秒 / 1.0秒
     const DWELL_TIMES = [0.5, 0.8, 1.0];
-    let dwellTimeIndex = 1; // 初期 0.8秒
-
-    // インターバル時間（描写後3秒あいて再度注視開始）
-    const COOLDOWN_SECONDS = 3.0;
+    let dwellTimeIndex = 1; // 0.8秒
+    let showDwellGauge = true;
     let cooldownEndTime = 0;
 
-    // MediaPipe & カメラ関連
+    // MediaPipe & カメラ
     let faceLandmarker = null;
-    let videoEl = document.getElementById('webcam-video');
+    const videoEl = document.getElementById('webcam-video');
     let cameraStream = null;
-    let isTrackingLoopActive = false;
+    let rafId = null;
+    let lastVideoTime = -1;
 
-    // 0.5秒自動正面キャリブレーション用
+    // キャリブレーション＆スコア
     let calibSamples = [];
     let calibStartTime = 0;
-    let neutralYaw = 0;
-    let neutralPitch = 0;
-    let isCalibrated = false;
+    let gazeBaselineOffset = 0;
+    let smoothedGazeScore = 0;
+    let faceLostTimestamp = 0;
 
-    // スムージング済み視線座標
-    let smoothGazeX = window.innerWidth / 2;
-    let smoothGazeY = window.innerHeight / 2;
-
-    // 注視（Dwell）判定用
-    let anchorX = 0;
-    let anchorY = 0;
-    let dwellStartTime = 0;
-    const DWELL_RADIUS_TOLERANCE = 68; // この半径内にとどまれば注視継続
-    const RING_CIRCUMFERENCE = 2 * Math.PI * 32; // 201.06
+    // ゾーン注視トラッキング ('left' | 'center' | 'right' | null)
+    let activeZone = null;
+    let zoneDwellStart = 0;
 
     // ハニカムパレット関連
     const honeycombOverlay = document.getElementById('honeycomb-overlay');
     const honeycombCanvas = document.getElementById('honeycomb-canvas');
     const hCtx = honeycombCanvas.getContext('2d');
-    let hexCells = []; // { cx, cy, r, color }
+    let hexCells = []; // { cx, cy, r, color, zone }
     let hoveredHexIndex = -1;
     let hexDwellStartTime = 0;
 
     // ==========================================
-    // 3. Web Audio API（効果音）
+    // 3. Web Audio API（安全な効果音）
     // ==========================================
     let audioCtx = null;
     function initAudio() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        // ユーザー操作前のオーディオ制限を安全に無視
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
+    }
+
+    function playCueTone(freq = 580, duration = 0.08, vol = 0.08) {
+      try {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {}
     }
 
     function playSplashSound(intensity = 1) {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const bufferSize = audioCtx.sampleRate * 0.14;
-      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
-      }
+      try {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const bufferSize = audioCtx.sampleRate * 0.14;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
 
-      const noise = audioCtx.createBufferSource();
-      noise.buffer = buffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(850 + intensity * 420, now);
+        filter.Q.value = 1.2;
 
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(850 + intensity * 420, now);
-      filter.Q.value = 1.2;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
-      const gain = audioCtx.createGain();
-      gain.gain.setValueAtTime(0.24, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      noise.start(now);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+      } catch (e) {}
     }
 
-    function playClickSound(freq = 640) {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, now + 0.06);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.06);
+    function clamp(min, max, val) {
+      return Math.max(min, Math.min(max, val));
     }
 
     // ==========================================
@@ -829,7 +1046,7 @@
         btn.dataset.color = hex;
         btn.addEventListener('click', () => {
           initAudio();
-          playClickSound();
+          playCueTone(640, 0.06);
           setSelectedColor(hex, false);
         });
         return btn;
@@ -843,7 +1060,7 @@
       rainbowBtn.title = 'おまかせレインボー';
       rainbowBtn.addEventListener('click', () => {
         initAudio();
-        playClickSound();
+        playCueTone(640, 0.06);
         setSelectedColor('#00f0ff', true);
       });
       bottomRow.appendChild(rainbowBtn);
@@ -859,47 +1076,40 @@
           b.classList.toggle('active', b.dataset.color === hex);
         }
       });
-      // 視線カーソルの色も選択色に同期
-      const ringColor = rainbow ? '#ff00ff' : hex;
-      document.getElementById('gaze-progress-ring').setAttribute('stroke', ringColor);
-      document.getElementById('gaze-cursor-center').style.background = ringColor;
     }
 
     document.querySelectorAll('.shape-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         initAudio();
-        playClickSound();
+        playCueTone(640, 0.06);
         document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentShape = btn.dataset.shape;
       });
     });
 
-    // サイズ切替
     const sizeModeBtn = document.getElementById('size-mode-btn');
     sizeModeBtn.addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       sizeModeIndex = (sizeModeIndex + 1) % SIZE_MODES.length;
       sizeModeBtn.textContent = SIZE_MODES[sizeModeIndex].label;
       sizeModeBtn.classList.toggle('active-mode', SIZE_MODES[sizeModeIndex].id !== 'medium');
     });
 
-    // 水彩モード
     const watercolorBtn = document.getElementById('watercolor-btn');
     watercolorBtn.addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       isWatercolorMode = !isWatercolorMode;
       watercolorBtn.textContent = isWatercolorMode ? '💧 水彩: ON' : '💧 水彩: OFF';
       watercolorBtn.classList.toggle('active-mode', isWatercolorMode);
     });
 
-    // 背景色切替
     const bgModeBtn = document.getElementById('bg-mode-btn');
     bgModeBtn.addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       saveHistory();
       bgModeIndex = (bgModeIndex + 1) % BG_MODES.length;
       const bg = BG_MODES[bgModeIndex];
@@ -931,12 +1141,12 @@
 
     document.getElementById('toggle-top-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       setPaletteVisibility(!isPaletteVisible);
     });
     document.getElementById('toggle-bottom-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       setPaletteVisibility(!isPaletteVisible);
     });
 
@@ -966,7 +1176,7 @@
 
     document.getElementById('undo-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       if (historyStack.length > 0) {
         ctx.putImageData(historyStack.pop(), 0, 0);
       }
@@ -974,17 +1184,17 @@
 
     document.getElementById('clear-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       saveHistory();
       fillBackground(BG_MODES[bgModeIndex].color);
     });
 
     document.getElementById('save-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       const link = document.createElement('a');
       const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      link.download = `ink_splash_v2.0_${timestamp}.png`;
+      link.download = `ink_splash_v2.1_${timestamp}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     });
@@ -1133,18 +1343,15 @@
     }
 
     // ==========================================
-    // 7. 画面いっぱいハニカム（六角形）カラーパレット構築＆描画
+    // 7. 画面いっぱいハニカム（六角形）カラーパレット
     // ==========================================
     function buildHoneycombGrid() {
       honeycombCanvas.width = window.innerWidth;
       honeycombCanvas.height = window.innerHeight;
       hexCells = [];
 
-      // 画面いっぱいに六角形を敷き詰める（中心から外へ同心六角形リングを生成）
       const minDim = Math.min(honeycombCanvas.width, honeycombCanvas.height);
-      const maxDim = Math.max(honeycombCanvas.width, honeycombCanvas.height);
-      // 視線でもタッチでも選びやすい大きめの六角形半径
-      const hexR = Math.max(36, Math.min(54, minDim / 13));
+      const hexR = Math.max(38, Math.min(56, minDim / 12));
       const dx = Math.sqrt(3) * hexR;
       const dy = 1.5 * hexR;
 
@@ -1154,7 +1361,6 @@
       const cols = Math.ceil(honeycombCanvas.width / dx) + 2;
       const rows = Math.ceil(honeycombCanvas.height / dy) + 2;
       const maxDist = Math.hypot(honeycombCanvas.width * 0.52, honeycombCanvas.height * 0.52);
-
       const isWhiteBg = BG_MODES[bgModeIndex].id !== 'black';
 
       for (let r = -Math.floor(rows / 2); r <= Math.floor(rows / 2); r++) {
@@ -1163,11 +1369,9 @@
           const cx = centerX + q * dx + offsetX;
           const cy = centerY + r * dy;
 
-          // 画面端のUIと重なりすぎる上下端を少し空ける
           if (cx < hexR * 0.6 || cx > honeycombCanvas.width - hexR * 0.6) continue;
-          if (cy < 68 || cy > honeycombCanvas.height - 96) continue;
+          if (cy < 98 || cy > honeycombCanvas.height - 98) continue;
 
-          // 中心からの角度と距離で美しいカラーホイールグラデーションを生成
           const vx = cx - centerX;
           const vy = cy - centerY;
           const dist = Math.hypot(vx, vy);
@@ -1175,24 +1379,28 @@
 
           let cellColor;
           if (dist < hexR * 0.6) {
-            // 中央セル：白背景のときは白だと見えないため鮮やかなゴールド/濃紺にする
+            // 白背景のときは中央セルを白ではなくゴールドにして視認性を確保
             cellColor = isWhiteBg ? '#f59e0b' : '#ffffff';
           } else {
             const angleDeg = ((Math.atan2(vy, vx) * 180 / Math.PI) + 360) % 360;
-            // 中心に近いほど明るくパステル調、外側ほど濃く鮮やか（画像1のハニカム構造を再現）
             const lightness = isWhiteBg
-              ? Math.round(78 - normDist * 42)  // 78% -> 36%
-              : Math.round(85 - normDist * 38); // 85% -> 47%
+              ? Math.round(78 - normDist * 42)
+              : Math.round(85 - normDist * 38);
             const saturation = Math.round(82 + normDist * 16);
             cellColor = `hsl(${Math.round(angleDeg)}, ${saturation}%, ${lightness}%)`;
           }
 
-          hexCells.push({ cx, cy, r: hexR - 2, color: cellColor });
+          // 左右・中央ゾーン属性を付与（頭向き・視線方向で確実に絞り込めるようにする）
+          let zone = 'center';
+          if (cx < honeycombCanvas.width * 0.38) zone = 'left';
+          else if (cx > honeycombCanvas.width * 0.62) zone = 'right';
+
+          hexCells.push({ cx, cy, r: hexR - 2, color: cellColor, zone });
         }
       }
     }
 
-    function drawHoneycombGrid() {
+    function drawHoneycombGrid(dwellProgress = 0) {
       hCtx.clearRect(0, 0, honeycombCanvas.width, honeycombCanvas.height);
 
       hexCells.forEach((cell, idx) => {
@@ -1212,12 +1420,18 @@
         hCtx.fill();
 
         if (isHovered) {
-          hCtx.lineWidth = 5;
-          hCtx.strokeStyle = '#ffffff';
+          hCtx.lineWidth = 6;
+          hCtx.strokeStyle = '#facc15';
           hCtx.stroke();
-          hCtx.lineWidth = 2;
-          hCtx.strokeStyle = '#0f172a';
-          hCtx.stroke();
+
+          // 注視プログレス円弧をセル中央に表示
+          if (dwellProgress > 0 && showDwellGauge) {
+            hCtx.beginPath();
+            hCtx.arc(cell.cx, cell.cy, cell.r * 0.55, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dwellProgress);
+            hCtx.lineWidth = 5;
+            hCtx.strokeStyle = '#ffffff';
+            hCtx.stroke();
+          }
         } else {
           hCtx.lineWidth = 1.5;
           hCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
@@ -1240,18 +1454,27 @@
       return closestIdx;
     }
 
+    // 視線方向（left / center / right）からそのゾーン内のハニカム候補を1つ選ぶ（偶然性を含む）
+    function pickHoneycombCandidateByDirection(dir) {
+      const candidates = hexCells
+        .map((c, idx) => ({ c, idx }))
+        .filter(item => item.c.zone === dir);
+      if (candidates.length === 0) return Math.floor(Math.random() * hexCells.length);
+      return candidates[Math.floor(Math.random() * candidates.length)].idx;
+    }
+
     function openHoneycombPicker(interactionType = 'gaze') {
       buildHoneycombGrid();
       hoveredHexIndex = -1;
       hexDwellStartTime = 0;
-      drawHoneycombGrid();
+      drawHoneycombGrid(0);
 
       const dwellSec = DWELL_TIMES[dwellTimeIndex];
       const guideText = document.getElementById('honeycomb-guide-text');
       if (interactionType === 'touch') {
         guideText.textContent = '👆 好きな色をタッチして選んでください';
       } else {
-        guideText.textContent = `👁️ 好きな色を ${dwellSec}秒 見つめてください`;
+        guideText.textContent = `👁️ 左・中央・右の好きな色エリアを ${dwellSec}秒 見つめてください`;
       }
 
       honeycombOverlay.classList.add('active');
@@ -1262,23 +1485,21 @@
       honeycombOverlay.classList.remove('active');
       hoveredHexIndex = -1;
       hexDwellStartTime = 0;
-      resetDwellProgress();
 
       if (selectedColor) {
-        playClickSound(820);
+        playCueTone(840, 0.08);
         setSelectedColor(selectedColor, false);
       }
 
       if (gazeState === 'running') {
-        // 色を選び終わったら、すぐキャンバス上で注視描画を開始
         cyclePhase = 'dwelling';
-        dwellStartTime = 0;
+        activeZone = null;
+        zoneDwellStart = 0;
       } else {
         cyclePhase = 'idle';
       }
     }
 
-    // ハニカムのタッチ・クリック選択イベント
     function handleHoneycombPointer(e) {
       if (!honeycombOverlay.classList.contains('active')) return;
       const pos = e.touches && e.touches.length > 0
@@ -1300,12 +1521,12 @@
 
     document.getElementById('honeycomb-cancel-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound(440);
+      playCueTone(440, 0.06);
       closeHoneycombPicker(null);
     });
 
     // ==========================================
-    // 8. MediaPipe FaceLandmarker 初期化＆視線トラッキング
+    // 8. 視線入力システムスキル：MediaPipe & 0.5秒自動正面キャリブレーション
     // ==========================================
     async function initGazeSystem() {
       const statusText = document.getElementById('gaze-status-text');
@@ -1323,264 +1544,355 @@
               modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
               delegate: "GPU"
             },
-            outputFaceBlendshapes: false,
+            outputFaceBlendshapes: true,
             outputFacialTransformationMatrixes: false,
             runningMode: "VIDEO",
-            numFaces: 1
+            numFaces: 1,
+            minFaceDetectionConfidence: 0.35,
+            minFacePresenceConfidence: 0.35,
+            minTrackingConfidence: 0.35
           });
         }
 
         if (!cameraStream) {
           statusText.textContent = 'カメラ起動中...';
           cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+            video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
             audio: false
           });
           videoEl.srcObject = cameraStream;
           await videoEl.play();
         }
 
-        if (!isTrackingLoopActive) {
-          isTrackingLoopActive = true;
-          requestAnimationFrame(processGazeFrame);
+        if (!rafId) {
+          lastVideoTime = -1;
+          rafId = requestAnimationFrame(processGazeFrame);
         }
         return true;
       } catch (err) {
         console.error(err);
-        statusText.textContent = 'カメラ利用不可';
-        alert('カメラの起動に失敗しました。ブラウザのカメラ許可を確認してください。');
+        alert('カメラが利用できませんでした。ブラウザのカメラ許可を確認してください。タッチモードに戻ります。');
+        stopGazeArt();
         return false;
       }
     }
 
+    function releaseCameraAndLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+      videoEl.srcObject = null;
+      document.getElementById('camera-status-box').classList.remove('visible');
+    }
+
     function startAutoCalibration() {
+      autoCalibState = 'waiting';
       calibSamples = [];
-      calibStartTime = performance.now();
-      isCalibrated = false;
-      cyclePhase = 'calibrating';
-      document.getElementById('gaze-status-text').textContent = '正面自動調整中(0.5秒)...';
+      calibStartTime = 0;
+      smoothedGazeScore = 0;
+      activeZone = null;
+      zoneDwellStart = 0;
+      resetZoneUI();
+
+      const focusEl = document.getElementById('gaze-focus-target');
+      const ringWrap = document.getElementById('focus-ring-wrap');
+      const promptText = document.getElementById('focus-prompt-text');
+      focusEl.classList.add('visible');
+      ringWrap.style.background = `conic-gradient(#38bdf8 0deg, rgba(255, 255, 255, 0.18) 0deg)`;
+      promptText.textContent = 'ここを見てね';
+      document.getElementById('slider-status-label').textContent = '顔を探しています…';
+      document.getElementById('gaze-status-text').textContent = '正面調整待機中';
     }
 
-    // メガネ対応・頭部の向き重視の視線座標推定
-    function computeHeadAndGaze(landmarks) {
-      // 鼻先(1), 左目外端(33), 右目外端(263), 額(10), 顎(152)
-      const nose = landmarks[1];
-      const leftEye = landmarks[33];
-      const rightEye = landmarks[263];
-      const forehead = landmarks[10];
-      const chin = landmarks[152];
+    // メガネ対応・頭向き重視の左右スコア算出（スキルステップ2準拠）
+    function computeGlassesFriendlyScore(lm, blendshapes) {
+      const leftCheekX = lm[234].x;
+      const rightCheekX = lm[454].x;
+      const faceWidth = Math.max(0.05, Math.abs(rightCheekX - leftCheekX));
+      const faceCenterX = (leftCheekX + rightCheekX) / 2;
+      // 1. Head yaw (primary signal: negative = left, positive = right)
+      const headYawScore = -((lm[1].x - faceCenterX) / faceWidth) * 2.8;
 
-      const eyeMidX = (leftEye.x + rightEye.x) / 2;
-      const eyeMidY = (leftEye.y + rightEye.y) / 2;
-      const faceWidth = Math.max(0.05, Math.hypot(rightEye.x - leftEye.x, rightEye.y - leftEye.y));
-      const faceHeight = Math.max(0.05, Math.hypot(chin.x - forehead.x, chin.y - forehead.y));
+      // 2. Head tilt / roll (assist signal)
+      const headTiltScore = -((lm[263].y - lm[33].y) / Math.max(0.04, Math.abs(lm[263].x - lm[33].x))) * 0.65;
 
-      // 左右（Yaw: インカメ鏡像反転に合わせて符号調整）
-      const rawYaw = -(nose.x - eyeMidX) / faceWidth;
-      // 上下（Pitch）
-      const rawPitch = (nose.y - eyeMidY) / faceHeight;
+      // 3. Eye gaze (secondary signal from blendshapes)
+      let lookOutLeft = 0, lookInRight = 0, lookOutRight = 0, lookInLeft = 0;
+      if (blendshapes && blendshapes.length > 0 && blendshapes[0].categories) {
+        for (const cat of blendshapes[0].categories) {
+          if (cat.categoryName === 'eyeLookOutLeft') lookOutLeft = cat.score;
+          else if (cat.categoryName === 'eyeLookInRight') lookInRight = cat.score;
+          else if (cat.categoryName === 'eyeLookOutRight') lookOutRight = cat.score;
+          else if (cat.categoryName === 'eyeLookInLeft') lookInLeft = cat.score;
+        }
+      }
+      const lookLeft = (lookOutLeft + lookInRight) / 2;
+      const lookRight = (lookOutRight + lookInLeft) / 2;
+      const eyeScore = (lookRight - lookLeft) * 2.1;
+      const eyeConfidenceWeight = Math.abs(lookRight - lookLeft) < 0.08 ? 0.15 : 0.35;
 
-      return { yaw: rawYaw, pitch: rawPitch };
+      // 4. Wide clamp before baseline subtraction
+      return clamp(-1.8, 1.8, eyeScore * eyeConfidenceWeight + headYawScore * 0.85 + headTiltScore * 0.25);
     }
 
-    function resetDwellProgress() {
-      const ring = document.getElementById('gaze-progress-ring');
-      ring.style.strokeDashoffset = RING_CIRCUMFERENCE;
+    // 20% トリム平均計算
+    function computeTrimmedMean(samples) {
+      const sorted = [...samples].sort((a, b) => a - b);
+      if (sorted.length >= 5) {
+        const trim = Math.floor(sorted.length * 0.2);
+        const trimmed = sorted.slice(trim, sorted.length - trim);
+        return trimmed.reduce((s, v) => s + v, 0) / trimmed.length;
+      }
+      return sorted.reduce((s, v) => s + v, 0) / sorted.length;
     }
 
-    function setDwellProgress(ratio) {
-      const clamped = Math.max(0, Math.min(1, ratio));
-      const offset = RING_CIRCUMFERENCE * (1 - clamped);
-      document.getElementById('gaze-progress-ring').style.strokeDashoffset = offset;
+    // 教師用コンパクト矢印スライダー更新
+    function updateTeacherSlider(score, direction) {
+      const sliderDot = document.getElementById('slider-dot');
+      const leftArrow = document.getElementById('slider-left-arrow');
+      const rightArrow = document.getElementById('slider-right-arrow');
+      const statusLabel = document.getElementById('slider-status-label');
+
+      const ratio = clamp(-1, 1, score / GAZE_SLIDER_FULL_SCALE);
+      const pct = 50 + ratio * 44;
+      sliderDot.style.left = `${pct}%`;
+
+      const isLeft = direction === 'left';
+      const isRight = direction === 'right';
+      leftArrow.classList.toggle('active', isLeft);
+      rightArrow.classList.toggle('active', isRight);
+      sliderDot.classList.toggle('triggered', isLeft || isRight);
+
+      if (isLeft) statusLabel.textContent = '◀ 左を注視中';
+      else if (isRight) statusLabel.textContent = '右を注視中 ▶';
+      else statusLabel.textContent = '● まんなか';
     }
 
-    let lastVideoTime = -1;
+    // 3ゾーンのシーソー拡大縮小＆注視ゲージ更新
+    function updateZonesSeesawAndDwell(score, direction, dwellRatio) {
+      const zones = {
+        left: document.getElementById('zone-left'),
+        center: document.getElementById('zone-center'),
+        right: document.getElementById('zone-right')
+      };
+      const bars = {
+        left: document.getElementById('dwell-bar-left'),
+        center: document.getElementById('dwell-bar-center'),
+        right: document.getElementById('dwell-bar-right')
+      };
+
+      const lean = clamp(-1, 1, score / 0.32);
+      const effectiveDir = Math.abs(lean) < 0.08 ? 'center' : direction;
+
+      ['left', 'center', 'right'].forEach(key => {
+        const isTarget = (key === effectiveDir);
+        zones[key].classList.toggle('active-lean', isTarget);
+        zones[key].classList.toggle('dimmed-lean', !isTarget);
+        bars[key].style.width = (isTarget && showDwellGauge) ? `${Math.round(dwellRatio * 100)}%` : '0%';
+      });
+    }
+
+    function resetZoneUI() {
+      ['left', 'center', 'right'].forEach(key => {
+        const z = document.getElementById(`zone-${key}`);
+        const b = document.getElementById(`dwell-bar-${key}`);
+        z.classList.remove('active-lean', 'dimmed-lean');
+        b.style.width = '0%';
+      });
+    }
+
     function processGazeFrame(now) {
-      if (!isTrackingLoopActive) return;
+      if (gazeState !== 'running') {
+        rafId = null;
+        return;
+      }
 
       if (faceLandmarker && videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
         lastVideoTime = videoEl.currentTime;
         const result = faceLandmarker.detectForVideo(videoEl, now);
+        const hasFace = result.faceLandmarks && result.faceLandmarks.length > 0;
 
-        const cursorEl = document.getElementById('gaze-cursor');
-        const countdownTag = document.getElementById('gaze-countdown-tag');
+        const focusEl = document.getElementById('gaze-focus-target');
+        const ringWrap = document.getElementById('focus-ring-wrap');
+        const promptText = document.getElementById('focus-prompt-text');
         const statusText = document.getElementById('gaze-status-text');
 
-        if (result.faceLandmarks && result.faceLandmarks.length > 0) {
-          const { yaw, pitch } = computeHeadAndGaze(result.faceLandmarks[0]);
+        if (!hasFace) {
+          // 顔ロスト時の処理
+          if (autoCalibState === 'sampling') {
+            autoCalibState = 'waiting';
+            calibSamples = [];
+            promptText.textContent = 'ここを見てね';
+            ringWrap.style.background = `conic-gradient(#38bdf8 0deg, rgba(255, 255, 255, 0.18) 0deg)`;
+          } else if (autoCalibState === 'done') {
+            if (faceLostTimestamp === 0) faceLostTimestamp = now;
+            if (now - faceLostTimestamp >= FACE_LOST_RECALIB_MS) {
+              // 800ms以上外れたら自動で正面調整待機に戻る
+              startAutoCalibration();
+            }
+          }
+          document.getElementById('slider-status-label').textContent = '顔が外れました';
+          statusText.textContent = '顔を探しています…';
+          resetZoneUI();
+          activeZone = null;
+          zoneDwellStart = 0;
+        } else {
+          faceLostTimestamp = 0;
+          const combinedRaw = computeGlassesFriendlyScore(result.faceLandmarks[0], result.faceBlendshapes);
 
-          // 0.5秒の自動正面キャリブレーション
-          if (!isCalibrated) {
-            calibSamples.push({ yaw, pitch });
-            if (now - calibStartTime >= 500 && calibSamples.length > 0) {
-              neutralYaw = calibSamples.reduce((s, v) => s + v.yaw, 0) / calibSamples.length;
-              neutralPitch = calibSamples.reduce((s, v) => s + v.pitch, 0) / calibSamples.length;
-              isCalibrated = true;
+          // 1. waiting -> sampling 開始
+          if (autoCalibState === 'waiting') {
+            autoCalibState = 'sampling';
+            calibStartTime = now;
+            calibSamples = [combinedRaw];
+            promptText.textContent = 'そのまま まっすぐ！';
+            document.getElementById('slider-status-label').textContent = '正面合わせ中…';
+            statusText.textContent = '正面合わせ中(0.5秒)…';
+            playCueTone(520, 0.06);
+          }
+          // 2. sampling 中（500ms）
+          else if (autoCalibState === 'sampling') {
+            calibSamples.push(combinedRaw);
+            const elapsed = now - calibStartTime;
+            const prog = clamp(0, 1, elapsed / AUTO_CALIB_DURATION_MS);
+            ringWrap.style.background = `conic-gradient(#38bdf8 ${prog * 360}deg, rgba(255, 255, 255, 0.18) 0deg)`;
+
+            if (elapsed >= AUTO_CALIB_DURATION_MS && calibSamples.length >= 3) {
+              gazeBaselineOffset = computeTrimmedMean(calibSamples);
+              smoothedGazeScore = 0;
+              autoCalibState = 'done';
+              focusEl.classList.remove('visible');
               statusText.textContent = 'トラッキング中';
+              playCueTone(780, 0.09);
 
-              if (gazeState === 'running') {
-                proceedAfterCalibration();
+              // キャリブレーション完了後の初回ステップ
+              const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
+              if (pickMode === 'honeycomb_gaze') {
+                openHoneycombPicker('gaze');
+              } else if (pickMode === 'honeycomb_touch') {
+                openHoneycombPicker('touch');
+              } else {
+                cyclePhase = 'dwelling';
               }
             }
           }
+          // 3. done（トラッキング＆描画サイクル実行中）
+          else if (autoCalibState === 'done') {
+            focusEl.classList.remove('visible');
+            const calibratedScore = clamp(-1, 1, combinedRaw - gazeBaselineOffset);
+            smoothedGazeScore = smoothedGazeScore * 0.6 + calibratedScore * 0.4;
 
-          if (isCalibrated) {
-            // 感度スケーリング（画面端まで無理なく届く感度）
-            const sensitivityX = 2.8;
-            const sensitivityY = 3.2;
-            const normX = 0.5 + (yaw - neutralYaw) * sensitivityX;
-            const normY = 0.5 + (pitch - neutralPitch) * sensitivityY;
+            let direction = 'center';
+            if (smoothedGazeScore < -GAZE_LR_THRESHOLD) direction = 'left';
+            else if (smoothedGazeScore > GAZE_LR_THRESHOLD) direction = 'right';
 
-            const targetX = Math.max(24, Math.min(window.innerWidth - 24, normX * window.innerWidth));
-            const targetY = Math.max(24, Math.min(window.innerHeight - 24, normY * window.innerHeight));
-
-            // 指数移動平均でなめらかに追従
-            smoothGazeX += (targetX - smoothGazeX) * 0.24;
-            smoothGazeY += (targetY - smoothGazeY) * 0.24;
-
-            if (gazeState === 'running') {
-              cursorEl.style.display = 'flex';
-              cursorEl.style.left = `${smoothGazeX}px`;
-              cursorEl.style.top = `${smoothGazeY}px`;
-              handleGazeCycle(now, smoothGazeX, smoothGazeY);
-            } else {
-              cursorEl.style.display = 'none';
-              countdownTag.style.display = 'none';
-            }
+            updateTeacherSlider(smoothedGazeScore, direction);
+            runArtCycle(now, direction);
           }
-        } else {
-          statusText.textContent = '顔を検出中...';
-          cursorEl.style.display = 'none';
         }
       }
 
-      requestAnimationFrame(processGazeFrame);
+      rafId = requestAnimationFrame(processGazeFrame);
     }
 
-    // キャリブレーション完了後の最初のステップ判定
-    function proceedAfterCalibration() {
-      const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
-      if (pickMode === 'honeycomb_gaze') {
-        openHoneycombPicker('gaze');
-      } else if (pickMode === 'honeycomb_touch') {
-        openHoneycombPicker('touch');
-      } else {
-        cyclePhase = 'dwelling';
-        dwellStartTime = 0;
-      }
-    }
-
-    // 視線アートのメインサイクル制御
-    function handleGazeCycle(now, gx, gy) {
-      const dwellDurationMs = DWELL_TIMES[dwellTimeIndex] * 1000;
-      const countdownTag = document.getElementById('gaze-countdown-tag');
+    // 描画サイクル（色選択 -> 0.5〜1.0秒注視 -> インク飛散 -> 3秒カウントダウン）
+    function runArtCycle(now, direction) {
+      const dwellMs = DWELL_TIMES[dwellTimeIndex] * 1000;
+      const cooldownBanner = document.getElementById('cooldown-banner');
       const statusText = document.getElementById('gaze-status-text');
 
-      // 1. ハニカム色選択中（視線モードの場合のみ注視で色決定）
+      // フェーズA：ハニカム色選択中
       if (cyclePhase === 'selecting_color') {
-        countdownTag.style.display = 'none';
+        cooldownBanner.style.display = 'none';
+        resetZoneUI();
         const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
-        if (pickMode !== 'honeycomb_gaze') {
-          resetDwellProgress();
-          return;
+        if (pickMode !== 'honeycomb_gaze') return;
+
+        // 視線方向（left / center / right）に応じたハニカム候補をホバーして注視判定
+        if (hoveredHexIndex === -1 || hexCells[hoveredHexIndex]?.zone !== direction) {
+          hoveredHexIndex = pickHoneycombCandidateByDirection(direction);
+          hexDwellStartTime = now;
         }
+        const elapsed = now - hexDwellStartTime;
+        const ratio = clamp(0, 1, elapsed / dwellMs);
+        drawHoneycombGrid(ratio);
 
-        const idx = findHexAt(gx, gy);
-        if (idx !== -1) {
-          if (idx !== hoveredHexIndex) {
-            hoveredHexIndex = idx;
-            hexDwellStartTime = now;
-            drawHoneycombGrid();
-          }
-          const elapsed = now - hexDwellStartTime;
-          setDwellProgress(elapsed / dwellDurationMs);
-
-          if (elapsed >= dwellDurationMs) {
-            closeHoneycombPicker(hexCells[idx].color);
-          }
-        } else {
-          if (hoveredHexIndex !== -1) {
-            hoveredHexIndex = -1;
-            drawHoneycombGrid();
-          }
-          hexDwellStartTime = 0;
-          resetDwellProgress();
+        if (elapsed >= dwellMs && hoveredHexIndex !== -1) {
+          closeHoneycombPicker(hexCells[hoveredHexIndex].color);
         }
         return;
       }
 
-      // 2. 描写後3秒インターバル中（「あと 3… 2… 1…」表示）
+      // フェーズB：描写後3秒インターバル（「あと 3… 2… 1…」表示）
       if (cyclePhase === 'cooldown') {
-        resetDwellProgress();
-        const remainingMs = cooldownEndTime - now;
-        if (remainingMs > 0) {
-          const secCeil = Math.ceil(remainingMs / 1000);
-          countdownTag.style.display = 'block';
-          countdownTag.textContent = `あと ${secCeil}…`;
-          statusText.textContent = `鑑賞タイム (あと ${secCeil}秒)`;
+        resetZoneUI();
+        const remaining = cooldownEndTime - now;
+        if (remaining > 0) {
+          const sec = Math.ceil(remaining / 1000);
+          cooldownBanner.style.display = 'block';
+          cooldownBanner.textContent = `あと ${sec}…`;
+          statusText.textContent = `鑑賞タイム（あと ${sec}秒）`;
         } else {
-          // 3秒経過！次のステップへ
-          countdownTag.style.display = 'none';
+          cooldownBanner.style.display = 'none';
           const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
           if (isEveryTurnColorPick && (pickMode === 'honeycomb_gaze' || pickMode === 'honeycomb_touch')) {
             openHoneycombPicker(pickMode === 'honeycomb_gaze' ? 'gaze' : 'touch');
           } else {
             cyclePhase = 'dwelling';
-            dwellStartTime = 0;
+            activeZone = null;
+            zoneDwellStart = 0;
           }
         }
         return;
       }
 
-      // 3. キャンバス上の注視描画フェーズ（0.5〜1.0秒注視）
+      // フェーズC：キャンバス注視描画（0.5〜1.0秒注視）
       if (cyclePhase === 'dwelling') {
-        countdownTag.style.display = 'none';
+        cooldownBanner.style.display = 'none';
         statusText.textContent = '見つめて描こう！';
 
-        // 下部コントロールバー上は誤爆防止のため注視無効
-        if (gy > window.innerHeight - 95) {
-          dwellStartTime = 0;
-          resetDwellProgress();
-          return;
+        if (activeZone !== direction) {
+          activeZone = direction;
+          zoneDwellStart = now;
         }
 
-        if (dwellStartTime === 0) {
-          anchorX = gx;
-          anchorY = gy;
-          dwellStartTime = now;
-        }
+        const elapsed = now - zoneDwellStart;
+        const ratio = clamp(0, 1, elapsed / dwellMs);
+        updateZonesSeesawAndDwell(smoothedGazeScore, direction, ratio);
 
-        const distFromAnchor = Math.hypot(gx - anchorX, gy - anchorY);
-        if (distFromAnchor <= DWELL_RADIUS_TOLERANCE) {
-          // ゆっくり追従させつつチャージ進行
-          anchorX += (gx - anchorX) * 0.08;
-          anchorY += (gy - anchorY) * 0.08;
-
-          const elapsed = now - dwellStartTime;
-          setDwellProgress(elapsed / dwellDurationMs);
-
-          if (elapsed >= dwellDurationMs) {
-            // 注視完了！インク飛散！
-            splashInk(anchorX, anchorY);
-            dwellStartTime = 0;
-            resetDwellProgress();
-
-            // 描写後3秒インターバルへ移行
-            cyclePhase = 'cooldown';
-            cooldownEndTime = now + COOLDOWN_SECONDS * 1000;
+        if (elapsed >= dwellMs) {
+          // 選ばれたゾーン（左・中央・右）内のランダムな位置にインクを飛ばす
+          const w = canvas.width;
+          const h = canvas.height;
+          let targetX;
+          if (direction === 'left') {
+            targetX = w * (0.10 + Math.random() * 0.24);
+          } else if (direction === 'right') {
+            targetX = w * (0.66 + Math.random() * 0.24);
+          } else {
+            targetX = w * (0.36 + Math.random() * 0.28);
           }
-        } else {
-          // 視線が大きく移動したら新しい場所で注視リセット
-          anchorX = gx;
-          anchorY = gy;
-          dwellStartTime = now;
-          resetDwellProgress();
+          const targetY = h * (0.18 + Math.random() * 0.62);
+
+          splashInk(targetX, targetY);
+
+          // 描写後3秒インターバルへ
+          activeZone = null;
+          zoneDwellStart = 0;
+          resetZoneUI();
+          cyclePhase = 'cooldown';
+          cooldownEndTime = now + COOLDOWN_SECONDS * 1000;
         }
       }
     }
 
     // ==========================================
-    // 9. 視線コントロールボタン＆各種設定ボタンイベント
+    // 9. 視線コントロールボタン＆各種設定イベント
     // ==========================================
     const gazeStartBtn = document.getElementById('gaze-start-btn');
     const gazePauseBtn = document.getElementById('gaze-pause-btn');
@@ -1594,52 +1906,60 @@
 
     async function startGazeArt() {
       initAudio();
-      playClickSound(700);
+      playCueTone(700, 0.07);
       const ok = await initGazeSystem();
       if (!ok) return;
 
-      // 視線アート中は上の細かいパレットを隠してキャンバスを広くする
       setPaletteVisibility(false);
+      document.getElementById('gaze-teacher-slider').classList.add('visible');
+      document.getElementById('gaze-zones-overlay').classList.add('visible');
 
       const wasPaused = (gazeState === 'paused');
       gazeState = 'running';
       updateGazeButtons();
 
-      if (wasPaused && isCalibrated) {
-        // 一時停止からの再開はそのまま注視へ復帰
+      if (wasPaused && autoCalibState === 'done') {
         if (!honeycombOverlay.classList.contains('active')) {
           cyclePhase = 'dwelling';
-          dwellStartTime = 0;
+          activeZone = null;
+          zoneDwellStart = 0;
         }
       } else {
-        // 新規開始時は0.5秒の自動正面キャリブレーションからスタート
         startAutoCalibration();
       }
     }
 
     function pauseGazeArt() {
       initAudio();
-      playClickSound(500);
+      playCueTone(500, 0.07);
       gazeState = 'paused';
-      dwellStartTime = 0;
-      resetDwellProgress();
-      document.getElementById('gaze-cursor').style.display = 'none';
-      document.getElementById('gaze-countdown-tag').style.display = 'none';
+      activeZone = null;
+      zoneDwellStart = 0;
+      resetZoneUI();
+      document.getElementById('gaze-focus-target').classList.remove('visible');
+      document.getElementById('cooldown-banner').style.display = 'none';
+      document.getElementById('slider-status-label').textContent = '一時停止中';
       document.getElementById('gaze-status-text').textContent = '一時停止中';
       updateGazeButtons();
     }
 
     function stopGazeArt() {
       initAudio();
-      playClickSound(400);
+      playCueTone(400, 0.07);
       gazeState = 'stopped';
+      autoCalibState = 'idle';
       cyclePhase = 'idle';
-      dwellStartTime = 0;
-      resetDwellProgress();
+      activeZone = null;
+      zoneDwellStart = 0;
+      resetZoneUI();
+
       honeycombOverlay.classList.remove('active');
-      document.getElementById('gaze-cursor').style.display = 'none';
-      document.getElementById('gaze-countdown-tag').style.display = 'none';
-      document.getElementById('gaze-status-text').textContent = '停止中';
+      document.getElementById('gaze-focus-target').classList.remove('visible');
+      document.getElementById('gaze-teacher-slider').classList.remove('visible');
+      document.getElementById('gaze-zones-overlay').classList.remove('visible');
+      document.getElementById('cooldown-banner').style.display = 'none';
+
+      releaseCameraAndLoop();
       setPaletteVisibility(true);
       updateGazeButtons();
     }
@@ -1650,15 +1970,22 @@
 
     document.getElementById('recalib-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound(660);
+      playCueTone(660, 0.07);
       startAutoCalibration();
+    });
+
+    // 画面回転時は自動で正面調整リセット
+    window.addEventListener('orientationchange', () => {
+      if (gazeState === 'running') {
+        startAutoCalibration();
+      }
     });
 
     // 色選択方式切替（ハニカム視線 / ハニカムタッチ / ランダム）
     const colorPickModeBtn = document.getElementById('color-pick-mode-btn');
     colorPickModeBtn.addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       colorPickModeIndex = (colorPickModeIndex + 1) % COLOR_PICK_MODES.length;
       colorPickModeBtn.textContent = COLOR_PICK_MODES[colorPickModeIndex].label;
     });
@@ -1667,16 +1994,16 @@
     const colorFreqBtn = document.getElementById('color-freq-btn');
     colorFreqBtn.addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       isEveryTurnColorPick = !isEveryTurnColorPick;
       colorFreqBtn.textContent = isEveryTurnColorPick ? '🔄 毎回色選び' : '🔒 ボタンまで固定';
       colorFreqBtn.classList.toggle('active-mode', !isEveryTurnColorPick);
     });
 
-    // 「⬡ 色を選ぶ」ボタン（いつでもハニカムパレットを開く）
+    // 「⬡ 色を選ぶ」ボタン
     document.getElementById('open-honeycomb-now-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound(760);
+      playCueTone(760, 0.07);
       const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
       openHoneycombPicker(pickMode === 'honeycomb_touch' ? 'touch' : 'gaze');
     });
@@ -1685,15 +2012,25 @@
     const dwellTimeBtn = document.getElementById('dwell-time-btn');
     dwellTimeBtn.addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       dwellTimeIndex = (dwellTimeIndex + 1) % DWELL_TIMES.length;
       dwellTimeBtn.textContent = `⏱️ 注視: ${DWELL_TIMES[dwellTimeIndex].toFixed(1)}秒`;
     });
 
-    // スタート画面の2つのボタン
+    // 注視ゲージ表示/非表示切替
+    const gaugeToggleBtn = document.getElementById('gauge-toggle-btn');
+    gaugeToggleBtn.addEventListener('click', () => {
+      initAudio();
+      playCueTone(640, 0.06);
+      showDwellGauge = !showDwellGauge;
+      gaugeToggleBtn.textContent = showDwellGauge ? '📊 ゲージ: 表示' : '📊 ゲージ: 非表示';
+      gaugeToggleBtn.classList.toggle('active-mode', showDwellGauge);
+    });
+
+    // スタート画面ボタン
     document.getElementById('start-touch-btn').addEventListener('click', () => {
       initAudio();
-      playClickSound();
+      playCueTone(640, 0.06);
       document.getElementById('start-overlay').classList.add('hidden');
     });
 
@@ -1703,7 +2040,7 @@
     });
 
     // ==========================================
-    // 10. タッチ＆マウス直接描画イベント
+    // 10. タッチ＆マウス直接描画（視線入力ON中でも常に併用可能）
     // ==========================================
     function getPointerPos(e) {
       if (e.touches && e.touches.length > 0) {
