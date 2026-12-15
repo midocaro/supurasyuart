@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>インクスプラッシュアート v2.3 | K-System Lab</title>
+  <title>インクスプラッシュアート v2.4 | K-System Lab</title>
   <style>
     * {
       box-sizing: border-box;
@@ -490,6 +490,14 @@
       border-color: #1e293b;
     }
 
+    /* 一括ランダムON時の強調スタイル */
+    .mode-pill.all-random-on {
+      background: linear-gradient(90deg, #ec4899, #8b5cf6, #0284c7);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 2px 10px rgba(139, 92, 246, 0.35);
+    }
+
     /* 視線アート専用コントロールバー（下部中央） */
     #gaze-control-dock {
       position: fixed;
@@ -659,12 +667,12 @@
 
   <!-- スタート画面 -->
   <div id="start-overlay">
-    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.3</span></h1>
-    <p class="title-sub">目を動かすだけで偶然性のアートが生まれる！タッチ操作とも併用可能</p>
+    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.4</span></h1>
+    <p class="title-sub">視線で追った位置に0.5秒おきにスプラッシュ！一括ランダムモードも搭載</p>
     <ul class="instructions">
-      <li>・<strong>色選択（1.0秒自動決定）</strong>：ハニカム画面が開いてから1秒後にポインタ位置の色を自動選択</li>
-      <li>・<strong>自動スプラッシュ（0.5秒おき）</strong>：注視不要！キャンバス上で0.5秒おきにポインタ位置へ自動飛散</li>
-      <li>・<strong>色モード切替</strong>：「ハニカム(視線)」「ハニカム(タッチ)」「ランダム」＋毎回/ボタンまで固定</li>
+      <li>・<strong>0.5秒おき自動スプラッシュ</strong>：視線で追った位置に0.5秒ごとにインクが飛び散ります</li>
+      <li>・<strong>🎲 一括ランダム</strong>：色・大きさ・形のすべてがランダムになり、目を動かすだけでカラフルな作品に！</li>
+      <li>・<strong>⬡ 色の変更ボタン</strong>：色を変えたいときだけボタンを押すと、ハニカム（1秒自動決定／タッチ）で変更できます</li>
       <li>・<strong>標準タッチ操作</strong>：視線モード中でも指やマウスで直接インクを飛ばせます</li>
     </ul>
     <div class="start-buttons">
@@ -674,7 +682,7 @@
   </div>
 
   <!-- バージョン表示バッジ -->
-  <div id="app-header-badge">インクスプラッシュアート v2.3</div>
+  <div id="app-header-badge">インクスプラッシュアート v2.4</div>
 
   <!-- 教師用コンパクト矢印スライダー（◀ ● ▶） -->
   <div id="gaze-teacher-slider">
@@ -760,7 +768,7 @@
     </div>
   </div>
 
-  <!-- 視線アート専用コントロールバー（開始・一時停止・停止＋色選択方式・上下感度） -->
+  <!-- 視線アート専用コントロールバー（下部中央） -->
   <div id="gaze-control-dock">
     <button class="gaze-action-btn btn-gaze-start" id="gaze-start-btn">👁️ 視線入力にする</button>
     <button class="gaze-action-btn btn-gaze-pause" id="gaze-pause-btn" disabled>⏸ 一時停止</button>
@@ -768,9 +776,14 @@
 
     <div class="divider"></div>
 
-    <button class="mode-pill active-mode" id="color-pick-mode-btn">🎨 色: ハニカム(視線)</button>
-    <button class="mode-pill" id="color-freq-btn">🔄 毎回色選び</button>
-    <button class="gaze-action-btn btn-gaze-pick" id="open-honeycomb-now-btn">⬡ 色を選ぶ</button>
+    <!-- 一括ランダム（色・大きさ・形すべてランダム） -->
+    <button class="mode-pill" id="all-random-btn" title="色・大きさ・形のすべてをランダムにする">🎲 一括ランダム: OFF</button>
+
+    <!-- 色を変えたいときに押す「色の変更」ボタン＆選び方切替 -->
+    <button class="gaze-action-btn btn-gaze-pick" id="open-honeycomb-now-btn" title="ハニカムパレットを開いて色を変更する">⬡ 色の変更</button>
+    <button class="mode-pill" id="color-pick-mode-btn" title="色の変更ボタンを押したときの選び方">方法: 視線(1秒)</button>
+
+    <!-- 上下感度 -->
     <button class="mode-pill" id="y-gain-btn" title="上下方向の動きやすさ調整">↕ 上下感度: 高</button>
   </div>
 
@@ -819,6 +832,9 @@
     let isRainbowMode = false;
     let rainbowHue = 0;
 
+    // 一括ランダムモード（色・大きさ・形すべてランダム）
+    let isAllRandomMode = false;
+
     let currentShape = 'dots';
     let isPaletteVisible = true;
 
@@ -857,9 +873,8 @@
     const FACE_LOST_RECALIB_MS = 800;
     const RING_CIRCUMFERENCE = 2 * Math.PI * 32; // 201.06
 
-    // 注視不要・時間経過での自動実行タイマー
-    const COLOR_PICK_DELAY_MS = 1000;   // 色選択画面になったら1.0秒後の位置で色決定
-    const AUTO_SPLASH_INTERVAL_MS = 500; // キャンバスになったら0.5秒おきにその位置で自動スプラッシュ
+    const COLOR_PICK_DELAY_MS = 1000;   // 色の変更画面を開いたら1.0秒後の位置で決定
+    const AUTO_SPLASH_INTERVAL_MS = 500; // キャンバスでは0.5秒おきに自動スプラッシュ
 
     // 全体モード: 'stopped' | 'running' | 'paused'
     let gazeState = 'stopped';
@@ -868,16 +883,10 @@
     // 描画サイクル状態: 'idle' | 'selecting_color' | 'auto_splashing'
     let cyclePhase = 'idle';
 
-    // 色選択モード: 'honeycomb_gaze' | 'honeycomb_touch' | 'random'
-    const COLOR_PICK_MODES = [
-      { id: 'honeycomb_gaze',  label: '🎨 色: ハニカム(視線)' },
-      { id: 'honeycomb_touch', label: '🎨 色: ハニカム(タッチ)' },
-      { id: 'random',          label: '🎨 色: ランダム' }
-    ];
-    let colorPickModeIndex = 0;
-    let isEveryTurnColorPick = true;
+    // 「色の変更」ボタンを押したときのハニカム選択方法: 'gaze' (1秒後自動) | 'touch' (タッチ)
+    let honeycombPickMethod = 'gaze';
 
-    // 上下感度プリセット（上下が難しい課題に対応するため高感度を標準に）
+    // 上下感度プリセット
     const Y_GAIN_MODES = [
       { label: '↕ 上下感度: 高',   gain: 2.8 },
       { label: '↕ 上下感度: 超高', gain: 3.8 },
@@ -1025,7 +1034,11 @@
           b.classList.toggle('active', b.dataset.color === hex);
         }
       });
-      const pColor = rainbow ? '#ff00ff' : hex;
+      updatePointerAppearance();
+    }
+
+    function updatePointerAppearance() {
+      const pColor = (isAllRandomMode || isRainbowMode) ? '#ff00ff' : currentColor;
       document.getElementById('gaze-progress-ring').setAttribute('stroke', pColor);
       document.getElementById('gaze-pointer-dot').style.background = pColor;
     }
@@ -1146,31 +1159,38 @@
       playCueTone(640, 0.06);
       const link = document.createElement('a');
       const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      link.download = `ink_splash_v2.3_${timestamp}.png`;
+      link.download = `ink_splash_v2.4_${timestamp}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     });
 
     // ==========================================
-    // 6. インク飛散コアエンジン
+    // 6. インク飛散コアエンジン（一括ランダム対応）
     // ==========================================
     function getActiveColor() {
-      const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
-      if (isRainbowMode || (gazeState === 'running' && pickMode === 'random')) {
-        rainbowHue = (rainbowHue + Math.floor(Math.random() * 65 + 25)) % 360;
-        return `hsl(${rainbowHue}, 92%, 54%)`;
+      if (isAllRandomMode || isRainbowMode) {
+        rainbowHue = (rainbowHue + Math.floor(Math.random() * 85 + 35)) % 360;
+        const c = `hsl(${rainbowHue}, 92%, 54%)`;
+        if (isAllRandomMode) {
+          document.getElementById('gaze-pointer-dot').style.background = c;
+          document.getElementById('gaze-progress-ring').setAttribute('stroke', c);
+        }
+        return c;
       }
       return currentColor;
     }
 
     function getDefaultSpreadRadius() {
+      if (isAllRandomMode) {
+        return Math.floor(Math.random() * 195) + 50; // 50〜245pxのランダム
+      }
       const mode = SIZE_MODES[sizeModeIndex];
       if (mode.radius !== null) return mode.radius;
       return Math.floor(Math.random() * 185) + 55;
     }
 
     function getActiveShape() {
-      if (currentShape === 'random') {
+      if (isAllRandomMode || currentShape === 'random') {
         return SHAPES_LIST[Math.floor(Math.random() * SHAPES_LIST.length)];
       }
       return currentShape;
@@ -1381,7 +1401,6 @@
       });
     }
 
-    // 座標(x, y)に最も近いハニカムセルを返す（画面端でも必ず近い色が見つかるように距離制限を緩和）
     function findNearestHexAt(x, y) {
       let closestIdx = -1;
       let minDist = Infinity;
@@ -1395,13 +1414,13 @@
       return closestIdx;
     }
 
-    function openHoneycombPicker(interactionType = 'gaze') {
+    function openHoneycombPicker() {
       buildHoneycombGrid();
       hoveredHexIndex = -1;
       drawHoneycombGrid();
 
       const guideText = document.getElementById('honeycomb-guide-text');
-      if (interactionType === 'touch') {
+      if (honeycombPickMethod === 'touch') {
         guideText.textContent = '👆 好きな色をタッチして選んでください';
       } else {
         guideText.textContent = '👁️ 1.0秒後のポインタ位置の色に決まります！';
@@ -1419,6 +1438,10 @@
 
       if (selectedColor) {
         playCueTone(840, 0.08);
+        // 色を選んだら一括ランダムは自動でOFFにして選んだ色を使う
+        if (isAllRandomMode) {
+          setAllRandomMode(false);
+        }
         setSelectedColor(selectedColor, false);
       }
 
@@ -1540,7 +1563,6 @@
       document.getElementById('gaze-status-text').textContent = '正面調整待機中';
     }
 
-    // メガネ対応・頭向き重視の2D（左右＋上下高感度）スコア算出
     function computeGlassesFriendly2D(lm, blendshapes) {
       const leftCheekX = lm[234].x;
       const rightCheekX = lm[454].x;
@@ -1552,14 +1574,10 @@
       const faceHeight = Math.max(0.05, Math.abs(chinY - foreheadY));
       const eyeMidY = (lm[33].y + lm[263].y) / 2;
 
-      // 1. Head yaw (左右: negative = left, positive = right)
       const headYawScore = -((lm[1].x - faceCenterX) / faceWidth) * 2.8;
-      // 2. Head pitch (上下: 可動域が狭いため基礎倍率を4.8に引き上げ)
       const headPitchScore = ((lm[1].y - eyeMidY) / faceHeight) * 4.8;
-      // 3. Head tilt / roll (assist)
       const headTiltScore = -((lm[263].y - lm[33].y) / Math.max(0.04, Math.abs(lm[263].x - lm[33].x))) * 0.65;
 
-      // 4. Eye gaze blendshapes
       let lookOutLeft = 0, lookInRight = 0, lookOutRight = 0, lookInLeft = 0;
       let lookUpLeft = 0, lookUpRight = 0, lookDownLeft = 0, lookDownRight = 0;
       if (blendshapes && blendshapes.length > 0 && blendshapes[0].categories) {
@@ -1583,7 +1601,6 @@
 
       const lookUp = (lookUpLeft + lookUpRight) / 2;
       const lookDown = (lookDownLeft + lookDownRight) / 2;
-      // 上下視線も反応しやすいように重みを強化
       const eyeScoreY = (lookDown - lookUp) * 3.0;
       const eyeWeightY = Math.abs(lookDown - lookUp) < 0.06 ? 0.25 : 0.55;
 
@@ -1698,18 +1715,12 @@
               statusText.textContent = 'トラッキング中';
               playCueTone(780, 0.09);
 
-              const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
-              if (pickMode === 'honeycomb_gaze') {
-                openHoneycombPicker('gaze');
-              } else if (pickMode === 'honeycomb_touch') {
-                openHoneycombPicker('touch');
-              } else {
-                cyclePhase = 'auto_splashing';
-                lastAutoSplashTime = now;
-              }
+              // 正面調整が終わったらそのままキャンバスで0.5秒おき自動スプラッシュ開始
+              cyclePhase = 'auto_splashing';
+              lastAutoSplashTime = now;
             }
           }
-          // 3. done（2Dポインタ表示＆注視不要の自動タイマーサイクル）
+          // 3. done（2Dポインタ表示＆0.5秒おき自動スプラッシュ）
           else if (autoCalibState === 'done') {
             focusEl.classList.remove('visible');
             const calX = clamp(-1, 1, rawX - gazeBaselineX);
@@ -1717,7 +1728,6 @@
             smoothedScoreX = smoothedScoreX * 0.58 + calX * 0.42;
             smoothedScoreY = smoothedScoreY * 0.58 + calY * 0.42;
 
-            // 上下感度を独立して調整可能にし、上下端まで届きやすくする
             const yGain = Y_GAIN_MODES[yGainIndex].gain;
             const targetX = clamp(32, window.innerWidth - 32, (0.5 + smoothedScoreX * 1.45) * window.innerWidth);
             const targetY = clamp(56, window.innerHeight - 92, (0.5 + smoothedScoreY * yGain) * window.innerHeight);
@@ -1738,21 +1748,16 @@
       rafId = requestAnimationFrame(processGazeFrame);
     }
 
-    // 注視不要の自動タイマーサイクル
-    // ・色選択中：1.0秒経過した瞬間にポインタ位置の色を決定
-    // ・キャンバス中：0.5秒おきにポインタ位置へ自動スプラッシュ
     function runTimerArtCycle(now, px, py) {
       const statusText = document.getElementById('gaze-status-text');
 
-      // フェーズA：ハニカム色選択中（1.0秒タイマー）
+      // フェーズA：「⬡ 色の変更」ボタンを押した後のハニカム色選択中（1.0秒で自動決定）
       if (cyclePhase === 'selecting_color') {
-        const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
-        if (pickMode !== 'honeycomb_gaze') {
+        if (honeycombPickMethod !== 'gaze') {
           setPointerProgress(0);
           return;
         }
 
-        // 今ポインタがある位置の六角形をリアルタイムにハイライト
         const idx = findNearestHexAt(px, py);
         if (idx !== hoveredHexIndex) {
           hoveredHexIndex = idx;
@@ -1764,7 +1769,6 @@
         setPointerProgress(ratio);
         statusText.textContent = `色決定まで ${(Math.max(0, (COLOR_PICK_DELAY_MS - elapsed) / 1000)).toFixed(1)}秒`;
 
-        // 1.0秒経過したら、その瞬間のポインタ位置の色で決定！
         if (elapsed >= COLOR_PICK_DELAY_MS) {
           const chosenColor = (idx !== -1) ? hexCells[idx].color : currentColor;
           closeHoneycombPicker(chosenColor);
@@ -1777,19 +1781,12 @@
         const elapsedSinceLast = now - lastAutoSplashTime;
         const ratio = clamp(0, 1, elapsedSinceLast / AUTO_SPLASH_INTERVAL_MS);
         setPointerProgress(ratio);
-        statusText.textContent = '0.5秒おき自動アート中';
+        statusText.textContent = isAllRandomMode ? '一括ランダム自動アート中' : '0.5秒おき自動アート中';
 
         if (elapsedSinceLast >= AUTO_SPLASH_INTERVAL_MS) {
-          // ポインタの現在位置にインクを飛ばす
           splashInk(px, py);
           lastAutoSplashTime = now;
           setPointerProgress(0);
-
-          // 「毎回色選び」設定のときは、1回飛ばすごとに次の色選択へ
-          const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
-          if (isEveryTurnColorPick && (pickMode === 'honeycomb_gaze' || pickMode === 'honeycomb_touch')) {
-            openHoneycombPicker(pickMode === 'honeycomb_gaze' ? 'gaze' : 'touch');
-          }
         }
       }
     }
@@ -1878,28 +1875,35 @@
       }
     });
 
+    // 🎲 一括ランダム切替（色・大きさ・形すべてランダム）
+    const allRandomBtn = document.getElementById('all-random-btn');
+    function setAllRandomMode(enabled) {
+      isAllRandomMode = enabled;
+      allRandomBtn.textContent = enabled ? '🎲 一括ランダム: ON' : '🎲 一括ランダム: OFF';
+      allRandomBtn.classList.toggle('all-random-on', enabled);
+      updatePointerAppearance();
+    }
+
+    allRandomBtn.addEventListener('click', () => {
+      initAudio();
+      playCueTone(780, 0.07);
+      setAllRandomMode(!isAllRandomMode);
+    });
+
+    // ⬡ 色の変更ボタン（色を変えたいときだけ開く）
+    document.getElementById('open-honeycomb-now-btn').addEventListener('click', () => {
+      initAudio();
+      playCueTone(760, 0.07);
+      openHoneycombPicker();
+    });
+
+    // 色変更方法切替（視線1秒自動 / タッチ）
     const colorPickModeBtn = document.getElementById('color-pick-mode-btn');
     colorPickModeBtn.addEventListener('click', () => {
       initAudio();
       playCueTone(640, 0.06);
-      colorPickModeIndex = (colorPickModeIndex + 1) % COLOR_PICK_MODES.length;
-      colorPickModeBtn.textContent = COLOR_PICK_MODES[colorPickModeIndex].label;
-    });
-
-    const colorFreqBtn = document.getElementById('color-freq-btn');
-    colorFreqBtn.addEventListener('click', () => {
-      initAudio();
-      playCueTone(640, 0.06);
-      isEveryTurnColorPick = !isEveryTurnColorPick;
-      colorFreqBtn.textContent = isEveryTurnColorPick ? '🔄 毎回色選び' : '🔒 ボタンまで固定';
-      colorFreqBtn.classList.toggle('active-mode', !isEveryTurnColorPick);
-    });
-
-    document.getElementById('open-honeycomb-now-btn').addEventListener('click', () => {
-      initAudio();
-      playCueTone(760, 0.07);
-      const pickMode = COLOR_PICK_MODES[colorPickModeIndex].id;
-      openHoneycombPicker(pickMode === 'honeycomb_touch' ? 'touch' : 'gaze');
+      honeycombPickMethod = (honeycombPickMethod === 'gaze') ? 'touch' : 'gaze';
+      colorPickModeBtn.textContent = (honeycombPickMethod === 'gaze') ? '方法: 視線(1秒)' : '方法: タッチ';
     });
 
     // 上下感度切替ボタン
@@ -1967,7 +1971,7 @@
       ctx.putImageData(snapshotBeforeDrag, 0, 0);
       const dragDist = Math.hypot(currentX - startX, currentY - startY);
       const previewRadius = dragDist < 12 ? (SIZE_MODES[sizeModeIndex].radius || 110) : dragDist;
-      const previewColor = isRainbowMode ? `hsl(${rainbowHue}, 92%, 54%)` : currentColor;
+      const previewColor = (isAllRandomMode || isRainbowMode) ? `hsl(${rainbowHue}, 92%, 54%)` : currentColor;
 
       ctx.save();
       ctx.fillStyle = previewColor;
