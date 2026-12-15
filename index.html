@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>インクスプラッシュアート v2.5 | K-System Lab</title>
+  <title>インクスプラッシュアート v2.6 | K-System Lab</title>
   <style>
     * {
       box-sizing: border-box;
@@ -42,8 +42,8 @@
        ========================================== */
     #gaze-pointer {
       position: fixed;
-      width: 78px;
-      height: 78px;
+      width: 82px;
+      height: 82px;
       transform: translate(-50%, -50%);
       pointer-events: none;
       z-index: 950;
@@ -265,7 +265,9 @@
       display: block;
     }
 
-    /* スタート画面オーバーレイ */
+    /* ==========================================
+       ホーム画面（スタート画面オーバーレイ）
+       ========================================== */
     #start-overlay {
       position: fixed;
       inset: 0;
@@ -286,10 +288,10 @@
     }
 
     .title-main {
-      font-size: clamp(1.7rem, 4.5vw, 2.8rem);
+      font-size: clamp(1.8rem, 4.5vw, 2.8rem);
       font-weight: 800;
       color: #1e293b;
-      margin: 0 0 8px 0;
+      margin: 0 0 6px 0;
     }
 
     .version-badge {
@@ -304,40 +306,117 @@
     }
 
     .title-sub {
-      font-size: clamp(0.95rem, 2.2vw, 1.25rem);
-      color: #334155;
-      margin: 0 0 20px 0;
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+      color: #475569;
+      margin: 0 0 22px 0;
       font-weight: 600;
     }
 
-    .instructions {
-      list-style: none;
-      padding: 0;
-      margin: 0 0 26px 0;
-      max-width: 640px;
-      color: #334155;
-      font-size: clamp(0.86rem, 1.8vw, 0.98rem);
-      line-height: 1.75;
+    .home-setup-box {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      border-radius: 28px;
+      padding: 22px 28px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      max-width: 680px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .step-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-label {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #1e293b;
+      background: #e2e8f0;
+      padding: 4px 14px;
+      border-radius: 999px;
+    }
+
+    .mode-select-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .home-option-card {
+      background: #f8fafc;
+      border: 3px solid #cbd5e1;
+      border-radius: 20px;
+      padding: 14px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .home-option-card:hover {
+      background: #f1f5f9;
+    }
+
+    .home-option-card.selected {
+      background: #eff6ff;
+      border-color: #0284c7;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.22);
+      transform: translateY(-2px);
+    }
+
+    .home-option-card.selected.random-card {
+      background: #fdf4ff;
+      border-color: #9333ea;
+      box-shadow: 0 4px 14px rgba(147, 51, 234, 0.22);
+    }
+
+    .option-icon {
+      font-size: 1.8rem;
+    }
+
+    .option-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .option-desc {
+      font-size: 0.78rem;
+      color: #475569;
+      line-height: 1.35;
     }
 
     .start-buttons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
     }
 
     .btn-start {
       background: #1e293b;
       color: #ffffff;
       border: none;
-      border-radius: 999px;
-      padding: 15px 38px;
+      border-radius: 20px;
+      padding: 16px 18px;
       font-size: 1.1rem;
-      font-weight: bold;
+      font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
       transition: transform 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
 
     .btn-start.gaze-launch {
@@ -345,110 +424,134 @@
     }
 
     .btn-start:hover {
-      transform: scale(1.04);
+      transform: scale(1.03);
     }
 
-    /* 上部タイトルバッジ */
-    #app-header-badge {
+    /* 上部タイトル＆ホーム戻りボタン */
+    #app-header-bar {
       position: fixed;
       top: 12px;
       left: 12px;
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid rgba(0, 0, 0, 0.1);
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 0.76rem;
-      font-weight: bold;
-      color: #334155;
-      z-index: 150;
-      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 220;
     }
 
-    /* 上部パレットエリア（タッチモード＆設定用） */
+    .header-pill {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      color: #1e293b;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .home-back-btn {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .home-back-btn:hover {
+      background: #f1f5f9;
+    }
+
+    /* ==========================================
+       上部パレットエリア（大きめサイズ＆普段は非表示）
+       ========================================== */
     #palette-wrapper {
       position: fixed;
-      top: 12px;
+      top: 56px;
       left: 50%;
       transform: translateX(-50%);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 7px;
-      z-index: 100;
+      gap: 10px;
+      z-index: 260;
       transition: opacity 0.25s ease, transform 0.25s ease;
       width: max-content;
-      max-width: 94vw;
+      max-width: 96vw;
     }
 
     #palette-wrapper.hidden {
       opacity: 0;
       pointer-events: none;
-      transform: translate(-50%, -20px);
+      transform: translate(-50%, -24px);
     }
 
     .palette-box {
-      background: rgba(255, 255, 255, 0.96);
-      border-radius: 28px;
-      padding: 7px 14px;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
-      border: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.98);
+      border-radius: 36px;
+      padding: 14px 22px;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.18);
+      border: 1.5px solid rgba(0, 0, 0, 0.1);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
     }
 
     .color-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 6px;
+      gap: 10px;
       align-items: center;
     }
 
+    /* 大きめカラー丸ボタン（24px → 38px） */
     .color-btn {
-      width: 24px;
-      height: 24px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
-      border: 2px solid transparent;
+      border: 2px solid rgba(0, 0, 0, 0.08);
       cursor: pointer;
       padding: 0;
+      transition: transform 0.15s ease;
+    }
+
+    .color-btn:hover {
+      transform: scale(1.12);
     }
 
     .color-btn.active {
-      border: 3px solid #1e293b;
+      border: 4px solid #1e293b;
       transform: scale(1.18);
-      box-shadow: 0 0 0 2px #ffffff inset;
+      box-shadow: 0 0 0 2.5px #ffffff inset;
     }
 
     .rainbow-btn {
       background: conic-gradient(from 0deg, #ff0000, #ffa500, #ffff00, #00e600, #00f0ff, #0000ff, #ff00ff, #ff0000);
     }
 
-    /* 2段目：形状＆モードバー */
+    /* 2段目：形状＆モードバー（大きめサイズ） */
     .control-bar {
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.98);
       border-radius: 999px;
-      padding: 5px 12px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-      border: 1px solid rgba(0, 0, 0, 0.08);
+      padding: 8px 18px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+      border: 1.5px solid rgba(0, 0, 0, 0.1);
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
-      gap: 5px;
+      gap: 9px;
     }
 
     .divider {
-      width: 1px;
-      height: 20px;
+      width: 1.5px;
+      height: 26px;
       background: #cbd5e1;
-      margin: 0 2px;
+      margin: 0 4px;
     }
 
+    /* 大きめ形状ボタン（32px → 44px） */
     .shape-btn {
-      width: 32px;
-      height: 32px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       border: 2px solid transparent;
       background: #f1f5f9;
@@ -459,23 +562,49 @@
       cursor: pointer;
       padding: 0;
       font-weight: bold;
-      font-size: 0.82rem;
+      font-size: 1.15rem;
+      transition: transform 0.15s ease;
     }
 
     .shape-btn.active {
       border-color: #1e293b;
       background: #ffffff;
-      transform: scale(1.08);
+      transform: scale(1.1);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
     }
 
+    /* 大きめモードピル（パレット内） */
+    .palette-box-pill {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .palette-box-pill.active-mode {
+      background: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
+    }
+
+    /* 小さめモードピル（下部ドック用） */
     .mode-pill {
-      height: 30px;
-      padding: 0 10px;
+      height: 32px;
+      padding: 0 11px;
       border-radius: 999px;
       border: 1.5px solid #cbd5e1;
       background: #f8fafc;
       color: #334155;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       font-weight: bold;
       cursor: pointer;
       display: flex;
@@ -490,7 +619,6 @@
       border-color: #1e293b;
     }
 
-    /* 一括ランダムON時の強調スタイル */
     .mode-pill.all-random-on {
       background: linear-gradient(90deg, #ec4899, #8b5cf6, #0284c7);
       color: #ffffff;
@@ -584,22 +712,30 @@
       cursor: pointer;
     }
 
-    /* 画面隅のボタン */
-    .corner-btn {
+    /* パレット開閉ボタン（右上・右下） */
+    .palette-toggle-pill {
       position: fixed;
-      width: 40px;
       height: 40px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid rgba(0, 0, 0, 0.12);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
       color: #1e293b;
-      font-size: 1rem;
+      font-size: 0.84rem;
+      font-weight: 800;
       display: flex;
       align-items: center;
-      justify-content: center;
+      gap: 5px;
       cursor: pointer;
-      z-index: 200;
+      z-index: 270;
+      transition: all 0.15s ease;
+    }
+
+    .palette-toggle-pill.open-state {
+      background: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
     }
 
     #toggle-top-btn { top: 12px; right: 12px; }
@@ -655,34 +791,64 @@
       .focus-ring-wrap { width: 84px; height: 84px; }
       .focus-ring-inner { width: 68px; height: 68px; font-size: 2rem; }
       #gaze-teacher-slider { padding: 4px 12px; }
+      .color-btn { width: 32px; height: 32px; }
+      .shape-btn { width: 38px; height: 38px; }
     }
 
     @media (max-width: 960px) {
-      #app-header-badge { display: none; }
+      #app-title-pill { display: none; }
       #gaze-control-dock { bottom: 78px; }
+    }
+
+    @media (max-width: 600px) {
+      .mode-select-grid, .start-buttons {
+        grid-template-columns: 1fr;
+      }
+      .color-btn { width: 30px; height: 30px; }
     }
   </style>
 </head>
 <body>
 
-  <!-- スタート画面 -->
+  <!-- ホーム画面（スタートオーバーレイ） -->
   <div id="start-overlay">
-    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.5</span></h1>
-    <p class="title-sub">ゆったりなめらかな視線追従＆0.5秒おきスプラッシュ！</p>
-    <ul class="instructions">
-      <li>・<strong>ゆったり視線追従</strong>：細かなブレを抑え、ポインタが穏やかに追従します</li>
-      <li>・<strong>0.5秒おき自動スプラッシュ</strong>：ポインタが通った場所に0.5秒ごとにインクが飛び散ります</li>
-      <li>・<strong>🎲 一括ランダム</strong>：色・大きさ・形のすべてがランダムになり、目を動かすだけで多彩な作品に！</li>
-      <li>・<strong>⬡ 色の変更ボタン</strong>：色を変えたいときだけボタンを押してハニカムから変更できます</li>
-    </ul>
-    <div class="start-buttons">
-      <button class="btn-start" id="start-touch-btn">👆 タッチモードで始める</button>
-      <button class="btn-start gaze-launch" id="start-gaze-btn">👁️ 視線入力にする</button>
+    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.6</span></h1>
+    <p class="title-sub">モードと描き方を選んでアートを始めよう！</p>
+
+    <div class="home-setup-box">
+      <!-- ステップ1：アートスタイルの選択 -->
+      <div class="step-section">
+        <span class="step-label">1. アートのスタイルを選ぶ</span>
+        <div class="mode-select-grid">
+          <div class="home-option-card selected random-card" id="home-opt-random">
+            <span class="option-icon">🎲</span>
+            <span class="option-title">一括ランダムモード</span>
+            <span class="option-desc">色・大きさ・形のすべてがランダム！<br>動かすだけでカラフルな偶然性アートに</span>
+          </div>
+          <div class="home-option-card" id="home-opt-select">
+            <span class="option-icon">🎨</span>
+            <span class="option-title">選択モード</span>
+            <span class="option-desc">パレットから好きな色・大きさ・形を<br>自分で選んでじっくり表現</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ステップ2：操作方法を選んで開始 -->
+      <div class="step-section">
+        <span class="step-label">2. 操作方法を選んでスタート</span>
+        <div class="start-buttons">
+          <button class="btn-start" id="start-touch-btn">👆 タッチ描画で始める</button>
+          <button class="btn-start gaze-launch" id="start-gaze-btn">👁️ 視線描画で始める</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- バージョン表示バッジ -->
-  <div id="app-header-badge">インクスプラッシュアート v2.5</div>
+  <!-- 上部タイトル＆ホームボタン -->
+  <div id="app-header-bar">
+    <button class="header-pill home-back-btn" id="home-back-btn" title="ホーム画面に戻る">🏠 ホーム</button>
+    <div class="header-pill" id="app-title-pill">インクスプラッシュアート v2.6</div>
+  </div>
 
   <!-- 教師用コンパクト矢印スライダー（◀ ● ▶） -->
   <div id="gaze-teacher-slider">
@@ -731,8 +897,8 @@
     <canvas id="honeycomb-canvas"></canvas>
   </div>
 
-  <!-- 上部パレットUI（タッチ操作＆描画設定） -->
-  <div id="palette-wrapper">
+  <!-- 上部パレットUI（大きめサイズ＆普段は非表示・開くと視線自動一時停止） -->
+  <div id="palette-wrapper" class="hidden">
     <div class="palette-box">
       <div class="color-row" id="color-row-top"></div>
       <div class="color-row" id="color-row-bottom"></div>
@@ -740,31 +906,31 @@
 
     <div class="control-bar">
       <button class="shape-btn active" data-shape="dots" title="水玉スプラッシュ">
-        <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor"/></svg>
       </button>
       <button class="shape-btn" data-shape="droplets" title="しずくスプラッシュ">
-        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 3C12 3 6 10.5 6 15C6 18.3 8.7 21 12 21C15.3 21 18 18.3 18 15C18 10.5 12 3 12 3Z" fill="currentColor"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3C12 3 6 10.5 6 15C6 18.3 8.7 21 12 21C15.3 21 18 18.3 18 15C18 10.5 12 3 12 3Z" fill="currentColor"/></svg>
       </button>
       <button class="shape-btn" data-shape="burst" title="放射線スプラッシュ">
-        <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
           <line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>
           <line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/>
         </svg>
       </button>
       <button class="shape-btn" data-shape="spray" title="スプレー霧吹き">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="12" cy="12" r="2"/><circle cx="7" cy="8" r="1.5"/><circle cx="17" cy="8" r="1.5"/>
-          <circle cx="7" cy="16" r="1.5"/><circle cx="17" cy="16" r="1.5"/><circle cx="12" cy="5" r="1.3"/>
-          <circle cx="12" cy="19" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="12" r="2.2"/><circle cx="7" cy="8" r="1.7"/><circle cx="17" cy="8" r="1.7"/>
+          <circle cx="7" cy="16" r="1.7"/><circle cx="17" cy="16" r="1.7"/><circle cx="12" cy="5" r="1.5"/>
+          <circle cx="12" cy="19" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>
         </svg>
       </button>
       <button class="shape-btn" data-shape="random" title="おまかせ形状（毎回ランダム）">🎲</button>
 
       <div class="divider"></div>
 
-      <button class="mode-pill" id="size-mode-btn">📏 サイズ: 中</button>
-      <button class="mode-pill" id="watercolor-btn">💧 水彩: OFF</button>
-      <button class="mode-pill" id="bg-mode-btn">🖼️ 背景: 白</button>
+      <button class="palette-box-pill" id="size-mode-btn">📏 サイズ: 中</button>
+      <button class="palette-box-pill" id="watercolor-btn">💧 水彩: OFF</button>
+      <button class="palette-box-pill" id="bg-mode-btn">🖼️ 背景: 白</button>
     </div>
   </div>
 
@@ -794,9 +960,9 @@
     <button class="calib-mini-btn" id="recalib-btn">🎯 正面リセット</button>
   </div>
 
-  <!-- パレット表示/非表示ボタン -->
-  <button class="corner-btn" id="toggle-top-btn" title="上部パレット表示切替">👁️</button>
-  <button class="corner-btn" id="toggle-bottom-btn" title="上部パレット表示切替">👁️</button>
+  <!-- パレット開閉ボタン（右上・右下：開くと視線描画は自動で一時停止） -->
+  <button class="palette-toggle-pill" id="toggle-top-btn" title="パレットを開閉（開くと視線描画を一時停止）">🎨 パレット開く</button>
+  <button class="palette-toggle-pill" id="toggle-bottom-btn" title="パレットを開閉（開くと視線描画を一時停止）">🎨 パレット</button>
 
   <!-- 左下ツール -->
   <div class="left-tools">
@@ -832,11 +998,16 @@
     let isRainbowMode = false;
     let rainbowHue = 0;
 
+    // ホーム画面の初期選択状態（デフォルトは一括ランダム選択中）
+    let homeSelectedRandom = true;
     // 一括ランダムモード（色・大きさ・形すべてランダム）
-    let isAllRandomMode = false;
+    let isAllRandomMode = true;
 
     let currentShape = 'dots';
-    let isPaletteVisible = true;
+    // パレットは普段は隠しておく（初期値 false）
+    let isPaletteVisible = false;
+    // パレットを開いたことで自動一時停止したかどうかのフラグ
+    let autoPausedByPalette = false;
 
     const SIZE_MODES = [
       { id: 'medium', label: '📏 サイズ: 中',       radius: 105 },
@@ -886,15 +1057,15 @@
     // 「色の変更」ボタンを押したときのハニカム選択方法: 'gaze' (1秒後自動) | 'touch' (タッチ)
     let honeycombPickMethod = 'gaze';
 
-    // 視線の反応の緩やかさプリセット（デフォルトを「緩やか」に設定）
+    // 視線の反応の緩やかさプリセット
     const SMOOTH_MODES = [
       {
         label: '🐢 反応: 緩やか',
-        scoreAlpha: 0.16,   // スコアの平滑化（小さいほどゆっくり）
-        pointerLerp: 0.12,  // ポインタ移動の追従率（小さいほど穏やか）
-        gainX: 0.95,        // 左右の移動幅倍率
-        gainY: 1.80,        // 上下の移動幅倍率
-        deadZone: 0.035     // 微小なブレを無視する不感帯
+        scoreAlpha: 0.16,
+        pointerLerp: 0.12,
+        gainX: 0.95,
+        gainY: 1.80,
+        deadZone: 0.035
       },
       {
         label: '🐌 反応: 超緩やか',
@@ -942,7 +1113,7 @@
     const honeycombOverlay = document.getElementById('honeycomb-overlay');
     const honeycombCanvas = document.getElementById('honeycomb-canvas');
     const hCtx = honeycombCanvas.getContext('2d');
-    let hexCells = []; // { cx, cy, r, color }
+    let hexCells = [];
     let hoveredHexIndex = -1;
 
     // ==========================================
@@ -1012,7 +1183,58 @@
     }
 
     // ==========================================
-    // 4. 上部タッチパレット＆基本UI構築
+    // 4. ホーム画面（スタート選択）イベント
+    // ==========================================
+    const homeOptRandom = document.getElementById('home-opt-random');
+    const homeOptSelect = document.getElementById('home-opt-select');
+
+    homeOptRandom.addEventListener('click', () => {
+      initAudio();
+      playCueTone(680, 0.06);
+      homeSelectedRandom = true;
+      homeOptRandom.classList.add('selected', 'random-card');
+      homeOptSelect.classList.remove('selected', 'random-card');
+    });
+
+    homeOptSelect.addEventListener('click', () => {
+      initAudio();
+      playCueTone(680, 0.06);
+      homeSelectedRandom = false;
+      homeOptSelect.classList.add('selected');
+      homeOptRandom.classList.remove('selected', 'random-card');
+    });
+
+    document.getElementById('start-touch-btn').addEventListener('click', () => {
+      initAudio();
+      playCueTone(720, 0.07);
+      setAllRandomMode(homeSelectedRandom);
+      // 選択モードでタッチ開始した場合はパレットをすぐ使えるように開く（ランダム時は閉じたまま）
+      setPaletteVisibility(!homeSelectedRandom, false);
+      document.getElementById('start-overlay').classList.add('hidden');
+    });
+
+    document.getElementById('start-gaze-btn').addEventListener('click', () => {
+      initAudio();
+      setAllRandomMode(homeSelectedRandom);
+      // 視線描画スタート時はキャンバスを広く使うためパレットは非表示で開始
+      setPaletteVisibility(false, false);
+      document.getElementById('start-overlay').classList.add('hidden');
+      startGazeArt();
+    });
+
+    // 左上の「🏠 ホーム」ボタン
+    document.getElementById('home-back-btn').addEventListener('click', () => {
+      initAudio();
+      playCueTone(520, 0.06);
+      if (gazeState !== 'stopped') {
+        stopGazeArt();
+      }
+      setPaletteVisibility(false, false);
+      document.getElementById('start-overlay').classList.remove('hidden');
+    });
+
+    // ==========================================
+    // 5. 上部タッチパレット＆基本UI構築（開くと自動で一時停止）
     // ==========================================
     function buildColorPalette() {
       const topRow = document.getElementById('color-row-top');
@@ -1026,6 +1248,9 @@
         btn.addEventListener('click', () => {
           initAudio();
           playCueTone(640, 0.06);
+          if (isAllRandomMode) {
+            setAllRandomMode(false);
+          }
           setSelectedColor(hex, false);
         });
         return btn;
@@ -1040,6 +1265,9 @@
       rainbowBtn.addEventListener('click', () => {
         initAudio();
         playCueTone(640, 0.06);
+        if (isAllRandomMode) {
+          setAllRandomMode(false);
+        }
         setSelectedColor('#00f0ff', true);
       });
       bottomRow.appendChild(rainbowBtn);
@@ -1068,6 +1296,9 @@
       btn.addEventListener('click', () => {
         initAudio();
         playCueTone(640, 0.06);
+        if (isAllRandomMode) {
+          setAllRandomMode(false);
+        }
         document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentShape = btn.dataset.shape;
@@ -1078,6 +1309,9 @@
     sizeModeBtn.addEventListener('click', () => {
       initAudio();
       playCueTone(640, 0.06);
+      if (isAllRandomMode) {
+        setAllRandomMode(false);
+      }
       sizeModeIndex = (sizeModeIndex + 1) % SIZE_MODES.length;
       sizeModeBtn.textContent = SIZE_MODES[sizeModeIndex].label;
       sizeModeBtn.classList.toggle('active-mode', SIZE_MODES[sizeModeIndex].id !== 'medium');
@@ -1120,24 +1354,49 @@
       ctx.restore();
     }
 
-    function setPaletteVisibility(visible) {
+    /**
+     * パレットの表示/非表示制御
+     * @param {boolean} visible - 表示するかどうか
+     * @param {boolean} handleGazePause - 開いたときに視線描画を自動一時停止するか
+     */
+    function setPaletteVisibility(visible, handleGazePause = true) {
       isPaletteVisible = visible;
       document.getElementById('palette-wrapper').classList.toggle('hidden', !visible);
+
+      const topBtn = document.getElementById('toggle-top-btn');
+      const bottomBtn = document.getElementById('toggle-bottom-btn');
+      topBtn.textContent = visible ? '✖ パレット閉じる' : '🎨 パレット開く';
+      bottomBtn.textContent = visible ? '✖ 閉じる' : '🎨 パレット';
+      topBtn.classList.toggle('open-state', visible);
+      bottomBtn.classList.toggle('open-state', visible);
+
+      if (handleGazePause) {
+        if (visible && gazeState === 'running') {
+          // パレットを開いたら自動で視線描画を一時停止にする
+          autoPausedByPalette = true;
+          pauseGazeArt();
+          document.getElementById('gaze-status-text').textContent = 'パレット操作中(一時停止)';
+        } else if (!visible && autoPausedByPalette && gazeState === 'paused') {
+          // パレットを閉じたら自動で視線描画を再開する
+          autoPausedByPalette = false;
+          startGazeArt();
+        }
+      }
     }
 
     document.getElementById('toggle-top-btn').addEventListener('click', () => {
       initAudio();
       playCueTone(640, 0.06);
-      setPaletteVisibility(!isPaletteVisible);
+      setPaletteVisibility(!isPaletteVisible, true);
     });
     document.getElementById('toggle-bottom-btn').addEventListener('click', () => {
       initAudio();
       playCueTone(640, 0.06);
-      setPaletteVisibility(!isPaletteVisible);
+      setPaletteVisibility(!isPaletteVisible, true);
     });
 
     // ==========================================
-    // 5. キャンバス初期化・履歴・保存
+    // 6. キャンバス初期化・履歴・保存
     // ==========================================
     function resizeCanvas() {
       const tempImage = canvas.width > 0 ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
@@ -1180,13 +1439,13 @@
       playCueTone(640, 0.06);
       const link = document.createElement('a');
       const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      link.download = `ink_splash_v2.5_${timestamp}.png`;
+      link.download = `ink_splash_v2.6_${timestamp}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     });
 
     // ==========================================
-    // 6. インク飛散コアエンジン（一括ランダム対応）
+    // 7. インク飛散コアエンジン（一括ランダム対応）
     // ==========================================
     function getActiveColor() {
       if (isAllRandomMode || isRainbowMode) {
@@ -1336,7 +1595,7 @@
     }
 
     // ==========================================
-    // 7. 画面いっぱいハニカム（六角形）カラーパレット
+    // 8. 画面いっぱいハニカム（六角形）カラーパレット
     // ==========================================
     function buildHoneycombGrid() {
       honeycombCanvas.width = window.innerWidth;
@@ -1436,6 +1695,10 @@
     }
 
     function openHoneycombPicker() {
+      // ハニカムを開くときは上部パレットが邪魔にならないよう閉じる
+      if (isPaletteVisible) {
+        setPaletteVisibility(false, false);
+      }
       buildHoneycombGrid();
       hoveredHexIndex = -1;
       drawHoneycombGrid();
@@ -1499,7 +1762,7 @@
     });
 
     // ==========================================
-    // 8. 視線入力システム：MediaPipe & 緩やか追従2Dポインタ
+    // 9. 視線入力システム：MediaPipe & 緩やか追従2Dポインタ
     // ==========================================
     async function initGazeSystem() {
       const statusText = document.getElementById('gaze-status-text');
@@ -1594,7 +1857,6 @@
       const faceHeight = Math.max(0.05, Math.abs(chinY - foreheadY));
       const eyeMidY = (lm[33].y + lm[263].y) / 2;
 
-      // 穏やかな反応になるよう基礎係数を調整
       const headYawScore = -((lm[1].x - faceCenterX) / faceWidth) * 2.2;
       const headPitchScore = ((lm[1].y - eyeMidY) / faceHeight) * 3.4;
       const headTiltScore = -((lm[263].y - lm[33].y) / Math.max(0.04, Math.abs(lm[263].x - lm[33].x))) * 0.50;
@@ -1667,7 +1929,6 @@
       ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - clamped);
     }
 
-    // 不感帯（微小なブレ吸収）を適用する関数
     function applyDeadZone(val, deadZone) {
       if (Math.abs(val) < deadZone) return 0;
       const sign = Math.sign(val);
@@ -1747,7 +2008,7 @@
               lastAutoSplashTime = now;
             }
           }
-          // 3. done（緩やかな追従でポインタ移動＆0.5秒おきスプラッシュ）
+          // 3. done
           else if (autoCalibState === 'done') {
             focusEl.classList.remove('visible');
             const mode = SMOOTH_MODES[smoothModeIndex];
@@ -1755,14 +2016,12 @@
             const calX = applyDeadZone(clamp(-1, 1, rawX - gazeBaselineX), mode.deadZone);
             const calY = applyDeadZone(clamp(-1, 1, rawY - gazeBaselineY), mode.deadZone);
 
-            // 強めの指数平滑化で細かな震えをカット
             smoothedScoreX = smoothedScoreX * (1 - mode.scoreAlpha) + calX * mode.scoreAlpha;
             smoothedScoreY = smoothedScoreY * (1 - mode.scoreAlpha) + calY * mode.scoreAlpha;
 
             const targetX = clamp(36, window.innerWidth - 36, (0.5 + smoothedScoreX * mode.gainX) * window.innerWidth);
             const targetY = clamp(60, window.innerHeight - 96, (0.5 + smoothedScoreY * mode.gainY) * window.innerHeight);
 
-            // ゆっくり追従（lerp）
             smoothPointerX += (targetX - smoothPointerX) * mode.pointerLerp;
             smoothPointerY += (targetY - smoothPointerY) * mode.pointerLerp;
 
@@ -1821,7 +2080,7 @@
     }
 
     // ==========================================
-    // 9. 視線コントロールボタン＆各種設定イベント
+    // 10. 視線コントロールボタン＆各種設定イベント
     // ==========================================
     const gazeStartBtn = document.getElementById('gaze-start-btn');
     const gazePauseBtn = document.getElementById('gaze-pause-btn');
@@ -1831,6 +2090,7 @@
       gazeStartBtn.disabled = (gazeState === 'running');
       gazePauseBtn.disabled = (gazeState !== 'running');
       gazeStopBtn.disabled  = (gazeState === 'stopped');
+      gazeStartBtn.textContent = (gazeState === 'paused') ? '▶ 再開する' : '👁️ 視線入力にする';
     }
 
     async function startGazeArt() {
@@ -1839,7 +2099,11 @@
       const ok = await initGazeSystem();
       if (!ok) return;
 
-      setPaletteVisibility(false);
+      // 視線描画開始時はパレットを隠す
+      if (isPaletteVisible) {
+        setPaletteVisibility(false, false);
+      }
+      autoPausedByPalette = false;
       document.getElementById('gaze-teacher-slider').classList.add('visible');
 
       const wasPaused = (gazeState === 'paused');
@@ -1876,6 +2140,7 @@
       gazeState = 'stopped';
       autoCalibState = 'idle';
       cyclePhase = 'idle';
+      autoPausedByPalette = false;
       setPointerProgress(0);
 
       honeycombOverlay.classList.remove('active');
@@ -1884,12 +2149,14 @@
       document.getElementById('gaze-teacher-slider').classList.remove('visible');
 
       releaseCameraAndLoop();
-      setPaletteVisibility(true);
       updateGazeButtons();
     }
 
     gazeStartBtn.addEventListener('click', startGazeArt);
-    gazePauseBtn.addEventListener('click', pauseGazeArt);
+    gazePauseBtn.addEventListener('click', () => {
+      autoPausedByPalette = false;
+      pauseGazeArt();
+    });
     gazeStopBtn.addEventListener('click', stopGazeArt);
 
     document.getElementById('recalib-btn').addEventListener('click', () => {
@@ -1945,19 +2212,8 @@
       smoothModeBtn.classList.toggle('active-mode', smoothModeIndex !== 2);
     });
 
-    document.getElementById('start-touch-btn').addEventListener('click', () => {
-      initAudio();
-      playCueTone(640, 0.06);
-      document.getElementById('start-overlay').classList.add('hidden');
-    });
-
-    document.getElementById('start-gaze-btn').addEventListener('click', () => {
-      document.getElementById('start-overlay').classList.add('hidden');
-      startGazeArt();
-    });
-
     // ==========================================
-    // 10. タッチ＆マウス直接描画（視線入力ON中でも常に併用可能）
+    // 11. タッチ＆マウス直接描画（視線入力ON中でも常に併用可能）
     // ==========================================
     function getPointerPos(e) {
       if (e.touches && e.touches.length > 0) {
