@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>インクスプラッシュアート v2.4 | K-System Lab</title>
+  <title>インクスプラッシュアート v2.5 | K-System Lab</title>
   <style>
     * {
       box-sizing: border-box;
@@ -143,7 +143,7 @@
       background: #38bdf8;
       border: 2px solid #ffffff;
       transform: translate(-50%, -50%);
-      transition: left 0.06s linear, background 0.12s ease;
+      transition: left 0.08s linear, background 0.12s ease;
     }
 
     #slider-dot.triggered {
@@ -667,13 +667,13 @@
 
   <!-- スタート画面 -->
   <div id="start-overlay">
-    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.4</span></h1>
-    <p class="title-sub">視線で追った位置に0.5秒おきにスプラッシュ！一括ランダムモードも搭載</p>
+    <h1 class="title-main">インクスプラッシュアート<span class="version-badge">v2.5</span></h1>
+    <p class="title-sub">ゆったりなめらかな視線追従＆0.5秒おきスプラッシュ！</p>
     <ul class="instructions">
-      <li>・<strong>0.5秒おき自動スプラッシュ</strong>：視線で追った位置に0.5秒ごとにインクが飛び散ります</li>
-      <li>・<strong>🎲 一括ランダム</strong>：色・大きさ・形のすべてがランダムになり、目を動かすだけでカラフルな作品に！</li>
-      <li>・<strong>⬡ 色の変更ボタン</strong>：色を変えたいときだけボタンを押すと、ハニカム（1秒自動決定／タッチ）で変更できます</li>
-      <li>・<strong>標準タッチ操作</strong>：視線モード中でも指やマウスで直接インクを飛ばせます</li>
+      <li>・<strong>ゆったり視線追従</strong>：細かなブレを抑え、ポインタが穏やかに追従します</li>
+      <li>・<strong>0.5秒おき自動スプラッシュ</strong>：ポインタが通った場所に0.5秒ごとにインクが飛び散ります</li>
+      <li>・<strong>🎲 一括ランダム</strong>：色・大きさ・形のすべてがランダムになり、目を動かすだけで多彩な作品に！</li>
+      <li>・<strong>⬡ 色の変更ボタン</strong>：色を変えたいときだけボタンを押してハニカムから変更できます</li>
     </ul>
     <div class="start-buttons">
       <button class="btn-start" id="start-touch-btn">👆 タッチモードで始める</button>
@@ -682,7 +682,7 @@
   </div>
 
   <!-- バージョン表示バッジ -->
-  <div id="app-header-badge">インクスプラッシュアート v2.4</div>
+  <div id="app-header-badge">インクスプラッシュアート v2.5</div>
 
   <!-- 教師用コンパクト矢印スライダー（◀ ● ▶） -->
   <div id="gaze-teacher-slider">
@@ -783,8 +783,8 @@
     <button class="gaze-action-btn btn-gaze-pick" id="open-honeycomb-now-btn" title="ハニカムパレットを開いて色を変更する">⬡ 色の変更</button>
     <button class="mode-pill" id="color-pick-mode-btn" title="色の変更ボタンを押したときの選び方">方法: 視線(1秒)</button>
 
-    <!-- 上下感度 -->
-    <button class="mode-pill" id="y-gain-btn" title="上下方向の動きやすさ調整">↕ 上下感度: 高</button>
+    <!-- 視線の反応の緩やかさ切替 -->
+    <button class="mode-pill active-mode" id="smooth-mode-btn" title="ポインタの追従スピード・感度の緩やかさ">🐢 反応: 緩やか</button>
   </div>
 
   <!-- カメラプレビュー＆正面リセット（右下） -->
@@ -865,7 +865,7 @@
     let snapshotBeforeDrag = null;
 
     // ==========================================
-    // 2. 視線入力システム State & 自動タイマー定数
+    // 2. 視線入力システム State & 緩やか追従設定
     // ==========================================
     const GAZE_LR_THRESHOLD = 0.09;
     const GAZE_SLIDER_FULL_SCALE = 0.30;
@@ -886,13 +886,34 @@
     // 「色の変更」ボタンを押したときのハニカム選択方法: 'gaze' (1秒後自動) | 'touch' (タッチ)
     let honeycombPickMethod = 'gaze';
 
-    // 上下感度プリセット
-    const Y_GAIN_MODES = [
-      { label: '↕ 上下感度: 高',   gain: 2.8 },
-      { label: '↕ 上下感度: 超高', gain: 3.8 },
-      { label: '↕ 上下感度: 標準', gain: 2.0 }
+    // 視線の反応の緩やかさプリセット（デフォルトを「緩やか」に設定）
+    const SMOOTH_MODES = [
+      {
+        label: '🐢 反応: 緩やか',
+        scoreAlpha: 0.16,   // スコアの平滑化（小さいほどゆっくり）
+        pointerLerp: 0.12,  // ポインタ移動の追従率（小さいほど穏やか）
+        gainX: 0.95,        // 左右の移動幅倍率
+        gainY: 1.80,        // 上下の移動幅倍率
+        deadZone: 0.035     // 微小なブレを無視する不感帯
+      },
+      {
+        label: '🐌 反応: 超緩やか',
+        scoreAlpha: 0.09,
+        pointerLerp: 0.07,
+        gainX: 0.75,
+        gainY: 1.40,
+        deadZone: 0.055
+      },
+      {
+        label: '🐇 反応: 標準',
+        scoreAlpha: 0.30,
+        pointerLerp: 0.22,
+        gainX: 1.25,
+        gainY: 2.30,
+        deadZone: 0.015
+      }
     ];
-    let yGainIndex = 0;
+    let smoothModeIndex = 0;
 
     // MediaPipe & カメラ
     let faceLandmarker = null;
@@ -1159,7 +1180,7 @@
       playCueTone(640, 0.06);
       const link = document.createElement('a');
       const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      link.download = `ink_splash_v2.4_${timestamp}.png`;
+      link.download = `ink_splash_v2.5_${timestamp}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     });
@@ -1182,7 +1203,7 @@
 
     function getDefaultSpreadRadius() {
       if (isAllRandomMode) {
-        return Math.floor(Math.random() * 195) + 50; // 50〜245pxのランダム
+        return Math.floor(Math.random() * 195) + 50;
       }
       const mode = SIZE_MODES[sizeModeIndex];
       if (mode.radius !== null) return mode.radius;
@@ -1438,7 +1459,6 @@
 
       if (selectedColor) {
         playCueTone(840, 0.08);
-        // 色を選んだら一括ランダムは自動でOFFにして選んだ色を使う
         if (isAllRandomMode) {
           setAllRandomMode(false);
         }
@@ -1479,7 +1499,7 @@
     });
 
     // ==========================================
-    // 8. 視線入力システム：MediaPipe & 2Dポインタ推定＆0.5秒自動正面調整
+    // 8. 視線入力システム：MediaPipe & 緩やか追従2Dポインタ
     // ==========================================
     async function initGazeSystem() {
       const statusText = document.getElementById('gaze-status-text');
@@ -1574,9 +1594,10 @@
       const faceHeight = Math.max(0.05, Math.abs(chinY - foreheadY));
       const eyeMidY = (lm[33].y + lm[263].y) / 2;
 
-      const headYawScore = -((lm[1].x - faceCenterX) / faceWidth) * 2.8;
-      const headPitchScore = ((lm[1].y - eyeMidY) / faceHeight) * 4.8;
-      const headTiltScore = -((lm[263].y - lm[33].y) / Math.max(0.04, Math.abs(lm[263].x - lm[33].x))) * 0.65;
+      // 穏やかな反応になるよう基礎係数を調整
+      const headYawScore = -((lm[1].x - faceCenterX) / faceWidth) * 2.2;
+      const headPitchScore = ((lm[1].y - eyeMidY) / faceHeight) * 3.4;
+      const headTiltScore = -((lm[263].y - lm[33].y) / Math.max(0.04, Math.abs(lm[263].x - lm[33].x))) * 0.50;
 
       let lookOutLeft = 0, lookInRight = 0, lookOutRight = 0, lookInLeft = 0;
       let lookUpLeft = 0, lookUpRight = 0, lookDownLeft = 0, lookDownRight = 0;
@@ -1596,16 +1617,16 @@
       }
       const lookLeft = (lookOutLeft + lookInRight) / 2;
       const lookRight = (lookOutRight + lookInLeft) / 2;
-      const eyeScoreX = (lookRight - lookLeft) * 2.1;
-      const eyeWeightX = Math.abs(lookRight - lookLeft) < 0.08 ? 0.15 : 0.35;
+      const eyeScoreX = (lookRight - lookLeft) * 1.8;
+      const eyeWeightX = Math.abs(lookRight - lookLeft) < 0.08 ? 0.15 : 0.30;
 
       const lookUp = (lookUpLeft + lookUpRight) / 2;
       const lookDown = (lookDownLeft + lookDownRight) / 2;
-      const eyeScoreY = (lookDown - lookUp) * 3.0;
-      const eyeWeightY = Math.abs(lookDown - lookUp) < 0.06 ? 0.25 : 0.55;
+      const eyeScoreY = (lookDown - lookUp) * 2.4;
+      const eyeWeightY = Math.abs(lookDown - lookUp) < 0.06 ? 0.20 : 0.45;
 
-      const rawX = clamp(-1.8, 1.8, eyeScoreX * eyeWeightX + headYawScore * 0.85 + headTiltScore * 0.25);
-      const rawY = clamp(-2.2, 2.2, eyeScoreY * eyeWeightY + headPitchScore * 0.90);
+      const rawX = clamp(-1.8, 1.8, eyeScoreX * eyeWeightX + headYawScore * 0.85 + headTiltScore * 0.20);
+      const rawY = clamp(-2.0, 2.0, eyeScoreY * eyeWeightY + headPitchScore * 0.85);
       return { rawX, rawY };
     }
 
@@ -1644,6 +1665,13 @@
       const ring = document.getElementById('gaze-progress-ring');
       const clamped = clamp(0, 1, ratio);
       ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - clamped);
+    }
+
+    // 不感帯（微小なブレ吸収）を適用する関数
+    function applyDeadZone(val, deadZone) {
+      if (Math.abs(val) < deadZone) return 0;
+      const sign = Math.sign(val);
+      return sign * ((Math.abs(val) - deadZone) / (1 - deadZone));
     }
 
     function processGazeFrame(now) {
@@ -1715,25 +1743,28 @@
               statusText.textContent = 'トラッキング中';
               playCueTone(780, 0.09);
 
-              // 正面調整が終わったらそのままキャンバスで0.5秒おき自動スプラッシュ開始
               cyclePhase = 'auto_splashing';
               lastAutoSplashTime = now;
             }
           }
-          // 3. done（2Dポインタ表示＆0.5秒おき自動スプラッシュ）
+          // 3. done（緩やかな追従でポインタ移動＆0.5秒おきスプラッシュ）
           else if (autoCalibState === 'done') {
             focusEl.classList.remove('visible');
-            const calX = clamp(-1, 1, rawX - gazeBaselineX);
-            const calY = clamp(-1, 1, rawY - gazeBaselineY);
-            smoothedScoreX = smoothedScoreX * 0.58 + calX * 0.42;
-            smoothedScoreY = smoothedScoreY * 0.58 + calY * 0.42;
+            const mode = SMOOTH_MODES[smoothModeIndex];
 
-            const yGain = Y_GAIN_MODES[yGainIndex].gain;
-            const targetX = clamp(32, window.innerWidth - 32, (0.5 + smoothedScoreX * 1.45) * window.innerWidth);
-            const targetY = clamp(56, window.innerHeight - 92, (0.5 + smoothedScoreY * yGain) * window.innerHeight);
+            const calX = applyDeadZone(clamp(-1, 1, rawX - gazeBaselineX), mode.deadZone);
+            const calY = applyDeadZone(clamp(-1, 1, rawY - gazeBaselineY), mode.deadZone);
 
-            smoothPointerX += (targetX - smoothPointerX) * 0.34;
-            smoothPointerY += (targetY - smoothPointerY) * 0.36;
+            // 強めの指数平滑化で細かな震えをカット
+            smoothedScoreX = smoothedScoreX * (1 - mode.scoreAlpha) + calX * mode.scoreAlpha;
+            smoothedScoreY = smoothedScoreY * (1 - mode.scoreAlpha) + calY * mode.scoreAlpha;
+
+            const targetX = clamp(36, window.innerWidth - 36, (0.5 + smoothedScoreX * mode.gainX) * window.innerWidth);
+            const targetY = clamp(60, window.innerHeight - 96, (0.5 + smoothedScoreY * mode.gainY) * window.innerHeight);
+
+            // ゆっくり追従（lerp）
+            smoothPointerX += (targetX - smoothPointerX) * mode.pointerLerp;
+            smoothPointerY += (targetY - smoothPointerY) * mode.pointerLerp;
 
             pointerEl.style.display = 'flex';
             pointerEl.style.left = `${smoothPointerX}px`;
@@ -1751,7 +1782,6 @@
     function runTimerArtCycle(now, px, py) {
       const statusText = document.getElementById('gaze-status-text');
 
-      // フェーズA：「⬡ 色の変更」ボタンを押した後のハニカム色選択中（1.0秒で自動決定）
       if (cyclePhase === 'selecting_color') {
         if (honeycombPickMethod !== 'gaze') {
           setPointerProgress(0);
@@ -1776,7 +1806,6 @@
         return;
       }
 
-      // フェーズB：キャンバス上での0.5秒おき自動スプラッシュ
       if (cyclePhase === 'auto_splashing') {
         const elapsedSinceLast = now - lastAutoSplashTime;
         const ratio = clamp(0, 1, elapsedSinceLast / AUTO_SPLASH_INTERVAL_MS);
@@ -1875,7 +1904,7 @@
       }
     });
 
-    // 🎲 一括ランダム切替（色・大きさ・形すべてランダム）
+    // 🎲 一括ランダム切替
     const allRandomBtn = document.getElementById('all-random-btn');
     function setAllRandomMode(enabled) {
       isAllRandomMode = enabled;
@@ -1890,14 +1919,14 @@
       setAllRandomMode(!isAllRandomMode);
     });
 
-    // ⬡ 色の変更ボタン（色を変えたいときだけ開く）
+    // ⬡ 色の変更ボタン
     document.getElementById('open-honeycomb-now-btn').addEventListener('click', () => {
       initAudio();
       playCueTone(760, 0.07);
       openHoneycombPicker();
     });
 
-    // 色変更方法切替（視線1秒自動 / タッチ）
+    // 色変更方法切替
     const colorPickModeBtn = document.getElementById('color-pick-mode-btn');
     colorPickModeBtn.addEventListener('click', () => {
       initAudio();
@@ -1906,13 +1935,14 @@
       colorPickModeBtn.textContent = (honeycombPickMethod === 'gaze') ? '方法: 視線(1秒)' : '方法: タッチ';
     });
 
-    // 上下感度切替ボタン
-    const yGainBtn = document.getElementById('y-gain-btn');
-    yGainBtn.addEventListener('click', () => {
+    // 🐢 反応の緩やかさ切替ボタン
+    const smoothModeBtn = document.getElementById('smooth-mode-btn');
+    smoothModeBtn.addEventListener('click', () => {
       initAudio();
       playCueTone(640, 0.06);
-      yGainIndex = (yGainIndex + 1) % Y_GAIN_MODES.length;
-      yGainBtn.textContent = Y_GAIN_MODES[yGainIndex].label;
+      smoothModeIndex = (smoothModeIndex + 1) % SMOOTH_MODES.length;
+      smoothModeBtn.textContent = SMOOTH_MODES[smoothModeIndex].label;
+      smoothModeBtn.classList.toggle('active-mode', smoothModeIndex !== 2);
     });
 
     document.getElementById('start-touch-btn').addEventListener('click', () => {
